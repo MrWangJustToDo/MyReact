@@ -16,6 +16,7 @@ module.exports = [
       "ui/remix-example/postcss.config.cjs",
       "ui/remix-example/vite.config.ts",
       "packages/myreact-lynx/client",
+      "packages/myreact-terminal/bench/**",
     ],
   },
 

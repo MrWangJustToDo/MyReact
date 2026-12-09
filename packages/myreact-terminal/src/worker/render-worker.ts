@@ -313,15 +313,23 @@ export class TerminalBufferWorker {
     }
   }
 
-  update(tree: RegionNode, updates: RegionUpdate[], cursorPosition?: { row: number; col: number }): boolean {
+  update(tree: RegionNode | undefined, updates: RegionUpdate[], cursorPosition?: { row: number; col: number }): boolean {
+    // The main thread omits `tree` when the region structure is unchanged, so
+    // fall back to the tree from the previous frame.
+    const effectiveTree = tree ?? this.sceneManager.root;
+
+    if (!effectiveTree) {
+      return false;
+    }
+
     const previousCursorPosition = this.cursorPosition;
     this.cursorPosition = cursorPosition;
 
-    const treeChanged = !this.sceneManager.root || !treesEqual(this.sceneManager.root, tree);
+    const treeChanged = !this.sceneManager.root || !treesEqual(this.sceneManager.root, effectiveTree);
 
     if (this.isRecording) {
       this.recordedFrames.push({
-        tree,
+        tree: effectiveTree,
         updates: updates.map((u) => serializeReplayUpdate(u)),
         cursorPosition,
         timestamp: Date.now() - this.recordingStartTime,
@@ -340,7 +348,7 @@ export class TerminalBufferWorker {
       this.animationController.start();
     }
 
-    this.sceneManager.update(tree, updates, {
+    this.sceneManager.update(effectiveTree, updates, {
       animatedScroll: this.animatedScroll,
       maxScrollbackLength: this.maxScrollbackLength,
       onScrollUpdate: (id, scrollTop, isNew) => {

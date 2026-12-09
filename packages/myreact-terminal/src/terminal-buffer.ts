@@ -135,6 +135,9 @@ export default class TerminalBuffer {
 
           INK_WORKER: "true",
         },
+        // Binary line data (Uint8Array/Buffer) is transferred natively instead
+        // of being JSON-inflated (~5-10x) on every edit message.
+        serialization: "advanced",
       });
 
       this.worker.on("error", (error) => {
@@ -310,7 +313,10 @@ export default class TerminalBuffer {
 
     if (updates.length > 0 || cursorChanged || this.optionsChanged || treeChanged) {
       this.optionsChanged = false;
-      this.sendEdits(tree, updates, cursorPosition);
+      // Only ship the scene tree when its structure actually changed. The worker
+      // keeps the previous tree and reuses it otherwise, so we avoid serializing
+      // and transferring the full tree over IPC on every content-only frame.
+      this.sendEdits(treeChanged ? tree : undefined, updates, cursorPosition);
       return true;
     }
 
@@ -603,17 +609,22 @@ export default class TerminalBuffer {
     return updates;
   }
 
-  private sendEdits(tree: RegionNode, updates: RegionUpdate[], cursorPosition?: { row: number; col: number }) {
+  private sendEdits(tree: RegionNode | undefined, updates: RegionUpdate[], cursorPosition?: { row: number; col: number }) {
     if (this.workerInstance) {
       this.workerInstance.update(tree, updates, cursorPosition);
     } else if (this.worker?.connected) {
       try {
-        this.worker.send({
+        const message: { type: "edits"; updates: RegionUpdate[]; cursorPosition?: { row: number; col: number }; tree?: RegionNode } = {
           type: "edits",
-          tree,
           updates,
           cursorPosition,
-        });
+        };
+
+        if (tree !== undefined) {
+          message.tree = tree;
+        }
+
+        this.worker.send(message);
       } catch (error) {
         console.error("Failed to send edits to worker:", error);
       }

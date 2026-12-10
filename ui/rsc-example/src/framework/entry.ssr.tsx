@@ -79,6 +79,11 @@ export async function renderHTML(
     moduleLoader = createDevModuleLoader(options);
   } else {
     const manifest = loadProdSsrManifest();
+
+    if (!manifest && import.meta.env.PROD) {
+      throw new Error("[@my-react/rsc-example] Missing dist/ssr/ssr-client-manifest.json; cannot resolve client references in production");
+    }
+
     moduleLoader = manifest
       ? createManifestModuleLoader(manifest, {
           allowDynamicImport: false,

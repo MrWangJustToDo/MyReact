@@ -13,6 +13,7 @@ import { createElement } from "@my-react/react";
 import { handleServerAction, renderToFlightStream } from "@my-react/react-server/server";
 
 import { getHtmlShell } from "./html-shell";
+import { concatHtmlStream, injectRSCPayloadAtEnd } from "./html-stream";
 import { jsonResponse, resolveSameOriginPageUrl } from "./request";
 
 import type { renderHTML as RenderHTML } from "./entry.ssr";
@@ -91,40 +92,40 @@ async function handleActionEndpoint(request: Request): Promise<Response> {
 }
 
 async function handleHtml(request: Request): Promise<Response> {
-  const { injectRSCPayload } = await import("rsc-html-stream/server");
-
   const rscStream = await renderRsc(request.url);
   const shell = await getHtmlShell(request.url);
 
-  let htmlWithApp: string;
+  let htmlStream: ReadableStream<Uint8Array>;
   let streamForClient: ReadableStream<Uint8Array>;
 
   if (__RSC_ENABLE_SSR__) {
     const [rscForSsr, rscForBrowser] = rscStream.tee();
     const ssrEntry = await import.meta.viteRsc.loadModule<{ renderHTML: typeof RenderHTML }>("ssr", "index");
-    const { html: ssrHtml } = await ssrEntry.renderHTML(rscForSsr);
+    const { htmlStream: ssrHtmlStream } = await ssrEntry.renderHTML(rscForSsr);
     const rootMarker = '<div id="root"></div>';
-    if (!shell.includes(rootMarker)) {
+    const markerIndex = shell.indexOf(rootMarker);
+    if (markerIndex < 0) {
       throw new Error(`[@my-react/rsc-example] HTML shell is missing the SSR root marker: ${rootMarker}`);
     }
-    // Use a replacer function: a string replacement would interpret `$&` /
-    // `$'` in server-rendered HTML and corrupt the page.
-    htmlWithApp = shell.replace(rootMarker, () => `<div id="root">${ssrHtml}</div>`);
+    // Stream the shell + SSR root + rest of the document. The Flight payload is
+    // injected before `</body>` by injectRSCPayloadAtEnd.
+    const prefix = shell.slice(0, markerIndex) + '<div id="root">';
+    const suffix = shell.slice(markerIndex + rootMarker.length);
+    htmlStream = concatHtmlStream(prefix, ssrHtmlStream, `</div>${suffix}`);
     streamForClient = rscForBrowser;
   } else {
     // No-SSR: keep empty #root; browser createRoot consumes the injected Flight stream
-    htmlWithApp = shell;
+    const encoder = new TextEncoder();
+    htmlStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(shell));
+        controller.close();
+      },
+    });
     streamForClient = rscStream;
   }
 
-  const htmlStream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(new TextEncoder().encode(htmlWithApp));
-      controller.close();
-    },
-  });
-
-  const merged = htmlStream.pipeThrough(injectRSCPayload(streamForClient));
+  const merged = htmlStream.pipeThrough(injectRSCPayloadAtEnd(streamForClient));
 
   return new Response(merged, {
     headers: { "Content-Type": "text/html; charset=utf-8" },

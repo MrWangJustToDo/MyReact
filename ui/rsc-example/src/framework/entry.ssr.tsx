@@ -96,22 +96,6 @@ export async function renderHTML(
 
   const server = await createFlightServer({ moduleLoader });
   const htmlStream = await server.renderToStream(rscStream);
-  const html = await readStreamToString(htmlStream);
 
-  return { html };
-}
-
-async function readStreamToString(stream: ReadableStream<Uint8Array>): Promise<string> {
-  const reader = stream.getReader();
-  const decoder = new TextDecoder();
-  let result = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    result += decoder.decode(value, { stream: true });
-  }
-
-  result += decoder.decode();
-  return result;
+  return { htmlStream };
 }

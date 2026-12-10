@@ -20,7 +20,7 @@ export type UpdateQueueDev = UpdateQueue<{
 
 const { currentComponentFiber, currentRunningFiber } = __my_react_internal__;
 
-const { enableDebugFiled } = __my_react_shared__;
+const { enableDebugFiled, enableSyncFlush } = __my_react_shared__;
 
 const MAX_UPDATE_COUNT = 25;
 
@@ -45,10 +45,13 @@ export function processState(renderDispatch: CustomRenderDispatch, _params: Upda
 
   _params.isRetrigger = currentRunningFiber.current === ownerFiber || !!_params.isRetrigger;
 
+  // `flushSync` / `updateContainerSync` raise `enableSyncFlush` around the callback.
+  // Without this, an external state update inside that callback is still queued through
+  // a microtask, so the caller would observe stale state after `flushSync` returns.
   _params.isImmediate =
     typeof _params.isImmediate === "boolean"
       ? _params.isImmediate
-      : _params.isRetrigger || (renderDispatch.isAppMounted ? !!currentRunningFiber.current : false);
+      : _params.isRetrigger || (renderDispatch.isAppMounted ? !!currentRunningFiber.current : false) || enableSyncFlush.current;
 
   safeCallWithCurrentFiber({
     fiber: ownerFiber,

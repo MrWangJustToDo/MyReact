@@ -6,9 +6,10 @@ export { flushGlobalEffects, addEffect, addAfterEffect, addTail, invalidate, adv
 export type { AttachFnType, AttachType, ConstructorRepresentation, Catalogue, Args, InstanceProps, Instance } from "./reconciler";
 export { extend, reconciler } from "./reconciler";
 export type { ReconcilerRoot, GLProps, CameraProps, RenderProps, InjectState } from "./renderer";
-export { _roots, createRoot, unmountComponentAtNode, createPortal } from "./renderer";
+export { _roots, createRoot, unmountComponentAtNode, createPortal, flushSync } from "./renderer";
+export type { TrackedPromise } from "./promise";
 export type { Subscription, Dpr, Size, Viewport, RenderCallback, Frameloop, Performance, Renderer, XRManager, RootState, RootStore } from "./store";
 export { context } from "./store";
 export * from "./its-fine";
-export type { ObjectMap, Camera, Disposable, Overwrite, Mutable } from "./utils";
-export { applyProps, getRootState, dispose, buildGraph } from "./utils";
+export type { ObjectMap, Camera, Disposable, Overwrite, Mutable, Act } from "./utils";
+export { applyProps, getRootState, dispose, act, buildGraph } from "./utils";

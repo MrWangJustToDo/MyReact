@@ -8,11 +8,13 @@ import { createWithEqualityFn } from "zustand/traditional";
 
 import { useStore } from "./hooks";
 import { invalidate, advance } from "./loop";
+import { deferred, fulfilled, isPromiseLike, rejected } from "./promise";
 import { reconciler } from "./reconciler";
 import { createStore, isRenderer, context } from "./store";
 import { is, dispose, calculateDpr, watchDpr, useIsomorphicLayoutEffect, updateCamera, applyProps, prepare, useMutableCallback } from "./utils";
 
 import type { EventManager, ComputeFunction } from "./events";
+import type { TrackedPromise } from "./promise";
 import type { Renderer, RootState, Size, Dpr, Performance, Frameloop, RootStore } from "./store";
 import type { EquConfig, Camera, Properties } from "./utils";
 import type { ThreeElement } from "../three-types";
@@ -44,7 +46,7 @@ export interface Root {
   /** Stops following devicePixelRatio changes */
   unwatchDpr?: () => void;
   /** Settles once all accepted configuration has been applied */
-  ready?: Promise<void>;
+  ready: TrackedPromise<unknown>;
 }
 
 export const _roots = new Map<HTMLCanvasElement | OffscreenCanvas, Root>();
@@ -76,10 +78,6 @@ function transitionRoot(root: Root, event: RootEvent): boolean {
       return true;
   }
   return false;
-}
-
-function isPromiseLike<T>(value: T | PromiseLike<T>): value is PromiseLike<T> {
-  return typeof (value as PromiseLike<T> | undefined)?.then === "function";
 }
 
 function attempt<T>(step: () => T): T | undefined {
@@ -157,7 +155,9 @@ export interface RenderProps<TCanvas extends HTMLCanvasElement | OffscreenCanvas
 }
 
 export interface ReconcilerRoot<TCanvas extends HTMLCanvasElement | OffscreenCanvas> {
-  configure: (config?: RenderProps<TCanvas>) => Promise<ReconcilerRoot<TCanvas>>;
+  /** Settles once all accepted configuration has been applied */
+  readonly ready: TrackedPromise<unknown>;
+  configure: (config?: RenderProps<TCanvas>) => TrackedPromise<ReconcilerRoot<TCanvas>>;
   render: (element: React.ReactNode) => RootStore;
   unmount: () => void;
 }
@@ -465,77 +465,88 @@ export function createRoot<TCanvas extends HTMLCanvasElement | OffscreenCanvas>(
       null // transitionCallbacks
     );
   // A reused root (for example a StrictMode remount) keeps its store, fiber and applied configuration
-  const root: Root = prevRoot || { fiber, store, state: { status: "open" }, configuration: {}, ownsRenderer: false };
+  const root: Root = prevRoot || { fiber, store, state: { status: "open" }, ready: fulfilled(undefined), configuration: {}, ownsRenderer: false };
   // Map it
   if (!prevRoot) _roots.set(canvas, root);
 
-  // Locals
-  let onCreated: ((state: RootState) => void) | undefined;
-  let configureError: unknown;
-  let configured = false;
-  let pending: Promise<void> | null = null;
+  let mounted = false;
 
-  return {
-    configure(props: RenderProps<TCanvas> = {}): Promise<ReconcilerRoot<TCanvas>> {
+  const rootApi: ReconcilerRoot<TCanvas> = {
+    get ready() {
+      return root.ready;
+    },
+    configure(props: RenderProps<TCanvas> = {}): TrackedPromise<ReconcilerRoot<TCanvas>> {
       if (!transitionRoot(root, { type: "use" })) {
-        return Promise.reject(new Error("R3F: Cannot configure a root after disposal has started."));
+        return rejected(new Error("R3F: Cannot configure a root after disposal has started."));
       }
 
       // Configuration applies in call order. Publishing first queues calls made while this one runs
-      const previous = pending;
-      let settle!: () => void;
-      const ready = new Promise<void>((resolve) => (settle = resolve));
-      pending = ready;
-      root.ready = ready;
+      const previous = root.ready;
+      const { promise, resolve, reject } = deferred<ReconcilerRoot<TCanvas>>();
+      root.ready = promise;
 
-      const apply = async () => {
+      const apply = (renderer: Renderer) => {
+        const state = store.getState();
+        // Set up renderer (one time only!)
+        if (!state.gl) {
+          // R3F owns what it builds, a factory's result included, since it calls the factory once per root
+          root.ownsRenderer = !isRenderer(props.gl);
+          state.set({ gl: renderer as THREE.WebGLRenderer });
+        }
+        applyRootConfiguration(root, canvas, props as RenderProps<HTMLCanvasElement | OffscreenCanvas>);
+        // Only a range, including the default one, follows the display: a fixed dpr never touches matchMedia
+        if (!root.unwatchDpr && (props.dpr === undefined || Array.isArray(props.dpr))) root.unwatchDpr = followDpr(root);
+        resolve(rootApi);
+      };
+
+      const run = () => {
         try {
-          configureError = undefined;
-          const { gl: glConfig, onCreated: onCreatedCallback } = props;
-          const state = store.getState();
-          // Set up renderer (one time only!)
-          if (!state.gl) {
-            const renderer = await createRenderer(canvas, glConfig);
-            // R3F owns what it builds, a factory's result included, since it calls the factory once per root
-            root.ownsRenderer = !isRenderer(glConfig);
-            state.set({ gl: renderer as THREE.WebGLRenderer });
-          }
-          applyRootConfiguration(root, canvas, props as RenderProps<HTMLCanvasElement | OffscreenCanvas>);
-          // Only a range, including the default one, follows the display: a fixed dpr never touches matchMedia
-          if (!root.unwatchDpr && (props.dpr === undefined || Array.isArray(props.dpr))) root.unwatchDpr = followDpr(root);
-          // Set locals
-          onCreated = onCreatedCallback;
-          configured = true;
+          const renderer = store.getState().gl ?? createRenderer(canvas, props.gl);
+          // Only an async renderer factory makes configuration asynchronous
+          if (isPromiseLike(renderer)) Promise.resolve(renderer).then(apply).catch(reject);
+          else apply(renderer);
         } catch (error) {
-          configureError = error;
-          throw error;
-        } finally {
-          settle();
-          // Only clear the slot this call published, a queued call may have replaced it
-          if (root.ready === ready) root.ready = undefined;
+          reject(error);
         }
       };
 
-      return (previous ? previous.then(apply, apply) : apply()).then(() => this);
+      if (previous.status === "pending") previous.then(run, reject);
+      else run();
+
+      return promise;
     },
     render(children: React.ReactNode): RootStore {
       if (!transitionRoot(root, { type: "use" })) return store;
 
       // The root has to be configured before it can be rendered
-      if (!configured && !pending) this.configure();
+      if (!store.getState().gl && root.ready.status === "fulfilled") rootApi.configure();
+      if (root.ready.status === "rejected") throw root.ready.reason;
 
       const commit = () => {
         // A root that was unmounted while configuring never renders
-        if (root.state.status !== "open") return;
-        if (configureError) {
-          logRecoverableError(configureError);
+        if (root.state.status !== "open" || root.ready.status === "rejected") return;
+        // Wait for all queued configuration, including any queued while waiting
+        if (root.ready.status === "pending") {
+          root.ready.then(commit, logRecoverableError);
           return;
         }
-        reconciler.updateContainer(<Provider store={store} children={children} onCreated={onCreated} rootElement={canvas} />, fiber, null, () => undefined);
+        const onCreated = root.configuration.previous?.onCreated;
+        const element = <Provider store={store} children={children} onCreated={onCreated} rootElement={canvas} />;
+        if (mounted) {
+          reconciler.updateContainer(element, fiber, null, () => undefined);
+          return;
+        }
+        // Mount within the caller's commit, so the scene exists once render returns
+        mounted = true;
+        const syncReconciler = reconciler as unknown as {
+          updateContainerSync: (element: React.ReactNode, container: ReactReconciler.FiberRoot, parent: null, callback: () => void) => void;
+          flushSyncWork: () => void;
+        };
+        syncReconciler.updateContainerSync(element, fiber, null, () => undefined);
+        syncReconciler.flushSyncWork();
       };
 
-      if (pending) pending.then(commit);
-      else commit();
+      commit();
 
       return store;
     },
@@ -543,6 +554,8 @@ export function createRoot<TCanvas extends HTMLCanvasElement | OffscreenCanvas>(
       if (_roots.get(canvas) === root) unmountComponentAtNode(canvas);
     },
   };
+
+  return rootApi;
 }
 
 interface ProviderProps<TCanvas extends HTMLCanvasElement | OffscreenCanvas> {
@@ -573,9 +586,8 @@ export function unmountComponentAtNode<TCanvas extends HTMLCanvasElement | Offsc
 
   const teardown = () => {
     // Configuration accepted before the unmount finishes first, so a renderer it creates is released too
-    if (root.ready) {
-      const ready = root.ready;
-      ready.then(teardown, teardown);
+    if (root.ready.status === "pending") {
+      root.ready.then(teardown, teardown);
       return;
     }
     // Refused when the root was used again since this unmount
@@ -701,8 +713,11 @@ function Portal({ state = {}, children, container }: PortalProps): React.JSX.Ele
   const options = { parentStore, container, raycaster, pointer, events, size };
   const injectRef = useMutableCallback((parentState: RootState, portalState: RootState) => inject(parentState, portalState, options));
 
-  // Create a mirrored store, based on the previous root with a few overrides ...
-  const portal = React.useMemo(() => initializePortal(options, rest), [parentStore, container]);
+  // Initialize during render. Keep the store in state so Activity can preserve it.
+  const [portal, setPortal] = React.useState(() => initializePortal(options, rest));
+  if (portal.parentStore !== parentStore || portal.container !== container) {
+    setPortal(initializePortal(options, rest));
+  }
   const { portalStore, parentStateRef } = portal;
 
   // Subscribe to previous root-state and copy changes over to the mirrored portal-state

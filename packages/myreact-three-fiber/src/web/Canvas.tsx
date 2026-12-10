@@ -2,12 +2,12 @@ import * as React from "react";
 import useMeasure from "react-use-measure";
 import * as THREE from "three";
 
-import { FiberProvider, extend, createRoot, unmountComponentAtNode } from "../core";
+import { FiberProvider, extend, createRoot } from "../core";
 import { isRef, Block, ErrorBoundary, useMutableCallback, useIsomorphicLayoutEffect, useBridge } from "../core/utils";
 
 import { createPointerEvents } from "./events";
 
-import type { ReconcilerRoot, RenderProps } from "../core";
+import type { ReconcilerRoot, RenderProps, RootState } from "../core";
 import type { DomEvent } from "../core/events";
 import type { SetBlock } from "../core/utils";
 import type { Options as ResizeOptions } from "react-use-measure";
@@ -79,13 +79,28 @@ function CanvasImpl({
 
   const root = React.useRef<ReconcilerRoot<HTMLCanvasElement>>(null!);
 
+  // Waits for an async renderer without hiding the canvas
+  const [gate, waitFor] = useGate();
+  const rootState = React.useRef<RootState | null>(null);
+  const eventTarget = () => (eventSource ? (isRef(eventSource) ? eventSource.current : eventSource) : divRef.current);
+
+  // Insertion effects survive Activity hiding and StrictMode effect replay. Only
+  // final removal releases the root, including removal while hidden.
+  React.useInsertionEffect(() => {
+    return () => {
+      const current = root.current;
+      root.current = null!;
+      current?.unmount();
+    };
+  }, []);
+
   useIsomorphicLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (containerRect.width > 0 && containerRect.height > 0 && canvas) {
       if (!root.current) root.current = createRoot<HTMLCanvasElement>(canvas);
 
-      async function run() {
-        await root.current.configure({
+      root.current
+        .configure({
           gl,
           scene,
           events,
@@ -103,8 +118,9 @@ function CanvasImpl({
           // Forwards to the latest onPointerMissed, so a new callback does not update the store
           onPointerMissed: pointerMissed,
           onCreated: (state) => {
-            // Connect to event source
-            state.events.connect?.(eventSource ? (isRef(eventSource) ? eventSource.current : eventSource) : divRef.current);
+            rootState.current = state;
+            // A ref to an ancestor is not attached yet. The effect below settles it
+            state.events.connect?.(eventTarget() ?? divRef.current);
             // Set up compute function
             if (eventPrefix) {
               state.setEvents({
@@ -119,7 +135,11 @@ function CanvasImpl({
             // Call onCreated callback
             onCreated?.(state);
           },
-        });
+        })
+        .catch(setError);
+
+      // Pending re-runs this effect once the renderer lands. Rejected is reported by the catch
+      if (root.current.ready.status === "fulfilled") {
         root.current.render(
           <Bridge>
             <ErrorBoundary set={setError}>
@@ -127,15 +147,26 @@ function CanvasImpl({
             </ErrorBoundary>
           </Bridge>
         );
+      } else if (root.current.ready.status === "pending") {
+        waitFor(root.current.ready);
       }
-      // A renderer factory that fails reaches the nearest error boundary instead of an unhandled rejection
-      run().catch(setError);
     }
   });
 
+  // Refs on ancestors attach after our layout effect
+  React.useEffect(() => {
+    const state = rootState.current?.get();
+    const target = eventTarget();
+    if (state && target && state.events.connected !== target) state.events.connect?.(target);
+  });
+
+  // Before React 19.2, effect cleanups are not run for a subtree Suspense hides but keeps alive.
+  // A canvas that left the document was removed rather than hidden.
   React.useEffect(() => {
     const canvas = canvasRef.current;
-    if (canvas) return () => unmountComponentAtNode(canvas);
+    return () => {
+      if (canvas && !canvas.isConnected) root.current?.unmount();
+    };
   }, []);
 
   // When the event source is not this div, we need to set pointer-events to none
@@ -160,8 +191,30 @@ function CanvasImpl({
           {fallback}
         </canvas>
       </div>
+      {gate}
     </div>
   );
+}
+
+/** Waits for a promise in a null subtree, re-rendering the caller once it settles either way. */
+function useGate(): [React.ReactNode, (promise: Promise<unknown>) => void] {
+  const [pending, setPending] = React.useState<Promise<unknown> | null>(null);
+  const waitFor = React.useCallback((next: Promise<unknown>) => {
+    // Keep the first promise, or a repeated call would loop
+    setPending((current) => current ?? next);
+  }, []);
+  React.useEffect(() => {
+    if (!pending) return;
+    let active = true;
+    pending.then(
+      () => active && setPending(null),
+      () => active && setPending(null)
+    );
+    return () => {
+      active = false;
+    };
+  }, [pending]);
+  return [null, waitFor];
 }
 
 /**

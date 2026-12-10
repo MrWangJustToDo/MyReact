@@ -228,21 +228,29 @@ export class RscPluginManager {
   /**
    * Generate client manifest for runtime
    */
-  generateClientManifest(): Record<string, { id: string; name: string; chunks: string[]; css: string[] }> {
-    const manifest: Record<string, { id: string; name: string; chunks: string[]; css: string[] }> = {};
+  generateClientManifest(): Record<string, { id: string; name: string; chunks: string[]; css: string[]; sourceId: string }> {
+    const manifest: Record<string, { id: string; name: string; chunks: string[]; css: string[]; sourceId: string }> = {};
+    const bundle = this.bundles["client"] ?? {};
+    const base = this.config?.base ?? "/";
 
     for (const [moduleId, meta] of Object.entries(this.clientReferenceMetaMap)) {
       const exports = meta.renderedExports.length > 0 ? meta.renderedExports : meta.exportNames;
 
+      // `groupChunkId` is filled by the client chunk tracker. `id` must be the chunk
+      // URL (the browser imports it directly); `sourceId` keeps the Flight reference id.
+      const chunk = meta.groupChunkId ? bundle[meta.groupChunkId] : undefined;
+      const chunkMeta = chunk && chunk.type === "chunk" ? (chunk as { viteMetadata?: { importedCss?: Set<string> } }).viteMetadata : undefined;
+      const chunkFile = chunk && chunk.type === "chunk" ? `${base}${chunk.fileName}` : "";
+      const css = chunkMeta ? [...(chunkMeta.importedCss ?? [])].map((c) => `${base}${c}`) : [];
+
       for (const exportName of exports) {
         const key = `${moduleId}#${exportName}`;
-        const deps = this.buildAssetsManifest?.clientReferenceDeps[meta.referenceKey];
-
         manifest[key] = {
-          id: moduleId,
+          id: chunkFile,
           name: exportName,
-          chunks: deps?.js ?? [],
-          css: deps?.css ?? [],
+          chunks: chunkFile ? [chunkFile] : [],
+          css,
+          sourceId: moduleId,
         };
       }
     }

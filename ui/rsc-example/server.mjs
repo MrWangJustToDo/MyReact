@@ -74,6 +74,12 @@ async function tryServeStatic(req, res, pathname) {
     return false;
   }
 
+  // HTML documents must go through the RSC handler so the Flight payload is injected.
+  // Serving dist/client/index.html directly yields an empty stream (blank page).
+  if (pathname.endsWith(".html")) {
+    return false;
+  }
+
   if (!isSafeClientPath(pathname)) {
     res.statusCode = 403;
     res.end("Forbidden");

@@ -305,17 +305,26 @@ export { hydrateRoot } from "@my-react/react-dom/client";
  */
 function generateBuildAssetsManifest(
   manager: RscPluginManager,
-  bundle: Record<string, { type: string; fileName: string; isEntry?: boolean; viteMetadata?: { importedCss?: Set<string> } }>
+  bundle: Record<string, { type: string; fileName: string; isEntry?: boolean; name?: string; viteMetadata?: { importedCss?: Set<string> } }>
 ): { bootstrapScriptContent: string; clientReferenceDeps: Record<string, { js: string[]; css: string[] }>; cssLinkPrecedence: boolean } {
   const clientReferenceDeps: Record<string, { js: string[]; css: string[] }> = {};
   const base = manager.config?.base ?? "/";
 
-  // Find the main entry chunk for bootstrap first
+  // Client-reference entries are also `isEntry`; pick the app entry named `index`.
   let mainEntryChunk: string | null = null;
   for (const [_chunkId, output] of Object.entries(bundle)) {
-    if (output.type === "chunk" && (output as { isEntry?: boolean }).isEntry) {
+    if (output.type === "chunk" && (output as { isEntry?: boolean }).isEntry && (output as { name?: string }).name === "index") {
       mainEntryChunk = output.fileName;
       break;
+    }
+  }
+
+  if (!mainEntryChunk) {
+    for (const [_chunkId, output] of Object.entries(bundle)) {
+      if (output.type === "chunk" && (output as { isEntry?: boolean }).isEntry) {
+        mainEntryChunk = output.fileName;
+        break;
+      }
     }
   }
 
@@ -342,15 +351,10 @@ function generateBuildAssetsManifest(
           css,
         };
       }
-    } else if (mainEntryChunk) {
-      // If no specific chunk, client component is in main bundle
-      const mainChunk = Object.values(bundle).find((o) => o.fileName === mainEntryChunk);
-      const css = mainChunk ? [...(mainChunk.viteMetadata?.importedCss ?? [])].map((c) => `${base}${c}`) : [];
-      clientReferenceDeps[meta.referenceKey] = {
-        js: [`${base}${mainEntryChunk}`],
-        css,
-      };
     } else {
+      // No dedicated chunk (chunk tracking has not run yet in this hook). Do not
+      // claim the app entry contains the reference — the client manifest generated
+      // after the build is authoritative.
       clientReferenceDeps[meta.referenceKey] = { js: [], css: [] };
     }
   }

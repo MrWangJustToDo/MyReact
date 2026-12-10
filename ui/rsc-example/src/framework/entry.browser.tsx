@@ -7,7 +7,7 @@ import { Suspense, useEffect, useState } from "react";
 
 import { listenNavigation } from "./navigation";
 
-import type { FlightClient } from "@my-react/react-server/client";
+import type { ClientManifest, FlightClient } from "@my-react/react-server/client";
 import type { ReactNode } from "react";
 
 const rootElement = document.getElementById("root");
@@ -25,7 +25,10 @@ if (!config?.rscEndpoint) {
 }
 
 const actionEndpoint = config.actionEndpoint;
-const stream = window.__MY_REACT_RSC_STREAM__;
+const clientManifest: ClientManifest | undefined = window.__MY_REACT_RSC_CLIENT_MANIFEST__;
+// A statically served .html has no injected Flight payload; decoding an empty stream
+// would never render. Fall back to fetching /__rsc in that case.
+const stream = window.__MY_REACT_RSC_HAS_PAYLOAD__ === true ? window.__MY_REACT_RSC_STREAM__ : undefined;
 
 const fetchPayload = (client: FlightClient, url: string) => client.createFromFetch(fetch(`${config.rscEndpoint}?url=${encodeURIComponent(url)}`));
 
@@ -82,7 +85,7 @@ const BrowserRoot = ({ client }: { client: FlightClient }) => {
 };
 
 async function main() {
-  const client = await createFlightClient({ actionEndpoint });
+  const client = await createFlightClient({ actionEndpoint, clientManifest });
   const app = <BrowserRoot client={client} />;
 
   // SSR mode: hydrate into server-rendered #root. No-SSR: always createRoot (empty shell).

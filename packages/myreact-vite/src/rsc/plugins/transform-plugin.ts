@@ -1,4 +1,3 @@
-/* eslint-disable max-lines */
 /**
  * @file RSC Transform Plugin
  * Main transform plugin for client/server module detection and transformation
@@ -291,59 +290,10 @@ export function createTransformPlugin(options: RscPluginOptions, context: Transf
         manager.bundles[this.environment.name] = bundle;
       }
 
-      // Generate manifests based on environment
+      // The client reference manifest is generated after the client build in
+      // `emitIndexHtml`: the chunk tracker runs after this pre plugin, so
+      // `groupChunkId` is not final here.
       const envName = this.environment?.name;
-      const base = config?.base ?? "/";
-
-      // Generate client manifest during client build
-      if (envName === "client" || (!envName && !config.build?.ssr)) {
-        // Use manager data for proper chunk tracking
-        const clientManifest: Record<string, { id: string; name: string; chunks: string[]; referenceKey: string }> = {};
-
-        if (manager) {
-          for (const [moduleId, meta] of Object.entries(manager.clientReferenceMetaMap)) {
-            const exports = meta.renderedExports.length > 0 ? meta.renderedExports : meta.exportNames;
-
-            for (const exportName of exports) {
-              const key = `${moduleId}#${exportName}`;
-              const chunkId = meta.groupChunkId;
-              let chunks: string[] = [];
-
-              if (chunkId && bundle[chunkId]) {
-                const chunk = bundle[chunkId];
-                if (chunk.type === "chunk") {
-                  chunks = [`${base}${chunk.fileName}`];
-                }
-              } else {
-                // Find main entry chunk
-                for (const output of Object.values(bundle)) {
-                  if (output.type === "chunk" && (output as { isEntry?: boolean }).isEntry) {
-                    chunks = [`${base}${output.fileName}`];
-                    break;
-                  }
-                }
-              }
-
-              clientManifest[key] = {
-                id: moduleId,
-                name: exportName,
-                chunks,
-                referenceKey: meta.referenceKey,
-              };
-            }
-          }
-        } else {
-          // Fallback to registry if no manager
-          const registryManifest = context.clientRegistry.generateManifest();
-          Object.assign(clientManifest, registryManifest);
-        }
-
-        this.emitFile({
-          type: "asset",
-          fileName: "client-manifest.json",
-          source: JSON.stringify(clientManifest, null, 2),
-        });
-      }
 
       // Generate server action manifest during RSC or SSR build
       if (envName === "rsc" || envName === "ssr" || (!envName && config.build?.ssr)) {

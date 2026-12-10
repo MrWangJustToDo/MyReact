@@ -30,4 +30,8 @@ interface Window {
     actionEndpoint?: string;
   };
   __MY_REACT_RSC_STREAM__?: ReadableStream<Uint8Array>;
+  /** True when the HTML response injected a Flight payload. */
+  __MY_REACT_RSC_HAS_PAYLOAD__?: boolean;
+  /** Build-time client reference manifest (absent in DEV). */
+  __MY_REACT_RSC_CLIENT_MANIFEST__?: import("@my-react/react-server/client").ClientManifest;
 }

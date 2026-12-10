@@ -9,6 +9,8 @@
  *   PROCESS=false true to use renderProcess:true (child worker), false to render in-process
  *   PLAIN=false   true to render the raw text (no markdown parsing) as a baseline
  *   STREAM=false  true to stream the document in CHUNK-byte pieces every INTERVAL ms
+ *   FREEZE=false  true to freeze completed markdown blocks via StaticRender, keeping only the tail live
+ *   WINDOW=0      diagnostic: render only the last N markdown blocks (bounds the live tree)
  *   COLS=120 ROWS=40
  *
  * Run (stdout redirected because the render worker writes ANSI to fd 1):
@@ -18,7 +20,7 @@
 import { readFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { createElement, useEffect, useState } from "react";
-import { render, Text } from "ink";
+import { render, Text, Box, StaticRender } from "ink";
 import { StreamMarkdown, initHighlighter } from "ink-stream-markdown";
 
 const SIZE = Number(process.env.SIZE || 300);
@@ -29,8 +31,13 @@ const COLS = Number(process.env.COLS || 120);
 const ROWS = Number(process.env.ROWS || 40);
 const STREAM = process.env.STREAM === "true";
 const PLAIN = process.env.PLAIN === "true";
+const FREEZE = process.env.FREEZE === "true";
+const WINDOW = Number(process.env.WINDOW || 0);
+const freezeDeps = [COLS];
 const CHUNK = Number(process.env.CHUNK || 2000);
 const INTERVAL = Number(process.env.INTERVAL || 16);
+const MAXFPS = Number(process.env.MAXFPS || 30);
+const TIMEOUT = Number(process.env.TIMEOUT || 15000);
 
 function buildMarkdown(n) {
   const parts = [];
@@ -54,6 +61,7 @@ if (CODE && !PLAIN) {
 const initMs = performance.now() - initStart;
 
 const md = FILE ? readFileSync(FILE, "utf8") : buildMarkdown(SIZE);
+const plan = buildBlockPlan(md);
 let bytesWritten = 0;
 const fakeStdout = {
   columns: COLS,
@@ -74,7 +82,53 @@ const frameDeltas = [];
 const start = performance.now();
 const renderStart = performance.now();
 
-function StreamingApp({ text }) {
+// Precompute block strings and the offset at which each becomes complete, so
+// per-frame work stays O(visible blocks) instead of re-splitting the document.
+function buildBlockPlan(markdown) {
+  const lines = markdown.split("\n");
+  const blocks = [];
+  const ends = [];
+  let current = [];
+  let inFence = false;
+  let offset = 0;
+
+  for (const line of lines) {
+    const lineStart = offset;
+    offset += line.length + 1;
+    const trimmed = line.trimStart();
+    if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) inFence = !inFence;
+
+    if (!inFence && line.trim() === "") {
+      if (current.length > 0) {
+        blocks.push(current.join("\n"));
+        ends.push(lineStart);
+        current = [];
+      }
+    } else {
+      current.push(line);
+    }
+  }
+
+  if (current.length > 0) {
+    blocks.push(current.join("\n"));
+    ends.push(markdown.length);
+  }
+
+  return { blocks, ends };
+}
+
+function upperBound(sorted, value) {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid] <= value) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function streamingState(text) {
   const [shown, setShown] = useState("");
 
   useEffect(() => {
@@ -88,14 +142,60 @@ function StreamingApp({ text }) {
     return () => clearInterval(timer);
   }, [text]);
 
+  return shown;
+}
+
+function StreamingApp({ text }) {
+  const shown = streamingState(text);
+
   return createElement(StreamMarkdown, null, shown);
 }
 
-const element = STREAM ? createElement(StreamingApp, { text: md }) : PLAIN ? createElement(Text, null, md) : createElement(StreamMarkdown, null, md);
+function FreezeApp({ text }) {
+  const shown = streamingState(text);
+  const completed = upperBound(plan.ends, shown.length);
+  const tail = shown.slice(completed > 0 ? plan.ends[completed - 1] : 0);
+
+  return createElement(
+    Box,
+    { flexDirection: "column", width: COLS },
+    ...plan.blocks.slice(0, completed).map((block, index) =>
+      createElement(StaticRender, {
+        key: index,
+        width: COLS,
+        deps: freezeDeps,
+        children: () => createElement(StreamMarkdown, null, block),
+      })
+    ),
+    createElement(StreamMarkdown, { key: "tail" }, tail)
+  );
+}
+
+function WindowApp({ text }) {
+  const shown = streamingState(text);
+  const completed = upperBound(plan.ends, shown.length);
+  const tail = shown.slice(completed > 0 ? plan.ends[completed - 1] : 0);
+  const visible = plan.blocks.slice(Math.max(0, completed - WINDOW), completed);
+
+  return createElement(
+    Box,
+    { flexDirection: "column", width: COLS },
+    ...visible.map((block, index) => createElement(StreamMarkdown, { key: index }, block)),
+    createElement(StreamMarkdown, { key: "tail" }, tail)
+  );
+}
+
+const LiveApp = WINDOW > 0 ? WindowApp : FREEZE ? FreezeApp : StreamingApp;
+
+const element = STREAM
+  ? createElement(LiveApp, { text: md })
+  : PLAIN
+    ? createElement(Text, null, md)
+    : createElement(StreamMarkdown, null, md);
 
 const app = render(element, {
   stdout: fakeStdout,
-  maxFps: 30,
+  maxFps: MAXFPS,
   patchConsole: false,
   terminalBuffer: true,
   renderProcess: PROCESS,
@@ -118,7 +218,7 @@ for (;;) {
     idleSince = performance.now();
   }
   if (performance.now() - idleSince > 500) break;
-  if (performance.now() - start > 15000) break;
+  if (performance.now() - start > TIMEOUT) break;
 }
 
 const totalMs = performance.now() - start;
@@ -131,6 +231,9 @@ const result = {
   code: CODE,
   process: PROCESS,
   plain: PLAIN,
+  freeze: FREEZE,
+  window: WINDOW,
+  maxFps: MAXFPS,
   stream: STREAM,
   chunk: STREAM ? CHUNK : undefined,
   cols: COLS,

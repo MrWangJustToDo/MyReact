@@ -117,6 +117,8 @@ export function createBuildPlugin(manager: RscPluginManager, options: BuildPlugi
     {
       name: "vite:my-react-rsc-build-config",
       enforce: "pre",
+      // Exposed through getRscApi({ plugins }) for integrations that need the manager.
+      api: { manager },
 
       config(userConfig, { command }): UserConfig | null {
         const rscOutDir = options.outDirs?.rsc ?? "dist/rsc";

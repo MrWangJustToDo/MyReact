@@ -105,9 +105,10 @@ export async function createFlightClient(options: FlightClientOptions = {}): Pro
 
     // A failed action is encoded as a Flight error stream with status >= 400.
     // Decoding it would resolve to an element that only throws during render,
-    // so `await action()` would appear successful. Reject the call instead.
+    // so `await action()` would appear successful. Reject the call instead,
+    // preserving the server digest exposed in the response headers.
     if (!response.ok) {
-      throw new Error(`[@my-react/react-server] Server action failed (${response.status} ${response.statusText})`);
+      throw await createServerActionError(response);
     }
 
     // Flight action results — same normalize path as createFromStream
@@ -184,6 +185,47 @@ export async function createFlightClient(options: FlightClientOptions = {}): Pro
     createServerAction,
     encodeArgs,
   };
+}
+
+/**
+ * Build an Error from a failed server-action response.
+ *
+ * `flightErrorResponse` exposes the digest/message as encoded headers; CSRF and
+ * missing-action rejects use a JSON `{ error }` body instead.
+ */
+async function createServerActionError(response: Response): Promise<Error & { digest?: string }> {
+  const contentType = response.headers.get("Content-Type") || "";
+  const headerDigest = decodeErrorHeader(response.headers.get("X-My-React-RSC-Error-Digest"));
+  const headerMessage = decodeErrorHeader(response.headers.get("X-My-React-RSC-Error-Message"));
+
+  let message = headerMessage;
+  let digest = headerDigest;
+
+  if (!message && contentType.includes("application/json")) {
+    const payload = (await response.json().catch(() => null)) as { error?: string; digest?: string } | null;
+    if (payload?.error) message = payload.error;
+    if (payload?.digest) digest = payload.digest;
+  }
+
+  const error = new Error(message || `[@my-react/react-server] Server action failed (${response.status} ${response.statusText})`) as Error & {
+    digest?: string;
+  };
+
+  error.name = "ServerActionError";
+
+  if (digest) error.digest = digest;
+
+  return error;
+}
+
+function decodeErrorHeader(value: string | null): string | undefined {
+  if (!value) return undefined;
+
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 type PromiseWithState<T> = Promise<T> & {

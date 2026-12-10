@@ -280,10 +280,14 @@ export async function handleServerAction(request: Request, options: HandleServer
 async function flightErrorResponse(error: unknown, status: number): Promise<Response> {
   const digest = createClientErrorDigest(error, "A");
 
+  // Capture before rendering: the Flight serializer sanitizes thrown.message to
+  // the digest, so reading it afterwards would duplicate the digest.
+  const publicMessage = createPublicErrorMessage("Server action failed", error);
+
   // Do not throw the original error here: @lazarv/rsc serializes error.message
   // and error.stack into the Flight `E` row. A sanitized Error keeps internal
   // details out of the client payload while still rejecting on the client.
-  const thrown = new Error(createPublicErrorMessage("Server action failed", error));
+  const thrown = new Error(publicMessage);
   (thrown as Error & { digest?: string }).digest = digest;
 
   function ActionErrorBoundary(): never {
@@ -299,6 +303,11 @@ async function flightErrorResponse(error: unknown, status: number): Promise<Resp
     headers: {
       "Content-Type": "text/x-component",
       "Cache-Control": "no-cache, no-store, must-revalidate",
+      // The body is a Flight error stream; expose the digest/message as headers so
+      // `callServer` can reject with useful metadata without decoding the stream.
+      // encodeURIComponent keeps dev messages (newlines / non-ASCII) header-safe.
+      "X-My-React-RSC-Error-Digest": encodeURIComponent(digest),
+      "X-My-React-RSC-Error-Message": encodeURIComponent(publicMessage),
     },
   });
 }

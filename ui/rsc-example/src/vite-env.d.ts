@@ -17,6 +17,11 @@ declare module "virtual:my-react-rsc/client-references" {
   export default references;
 }
 
+declare module "virtual:my-react-rsc/config" {
+  export const rscEndpoint: string;
+  export const actionEndpoint: string;
+}
+
 interface ImportMeta {
   readonly viteRsc: {
     loadModule: <T = unknown>(environment: string, entryName?: string) => Promise<T>;

@@ -11,6 +11,8 @@
 
 import { createElement } from "@my-react/react";
 import { handleServerAction, renderToFlightStream } from "@my-react/react-server/server";
+// eslint-disable-next-line import/no-unresolved
+import { rscEndpoint, actionEndpoint } from "virtual:my-react-rsc/config";
 
 import { getHtmlShell } from "./html-shell";
 import { concatHtmlStream, injectRSCPayloadAtEnd } from "./html-stream";
@@ -18,8 +20,6 @@ import { jsonResponse, resolveSameOriginPageUrl } from "./request";
 
 import type { renderHTML as RenderHTML } from "./entry.ssr";
 
-const RSC_ENDPOINT = "/__rsc";
-const ACTION_ENDPOINT = "/__rsc_action";
 const MAX_RSC_BODY_BYTES = 64 * 1024;
 
 export async function renderRsc(url: string) {
@@ -135,11 +135,11 @@ async function handleHtml(request: Request): Promise<Response> {
 async function handler(request: Request): Promise<Response> {
   const url = new URL(request.url);
 
-  if (url.pathname === RSC_ENDPOINT) {
+  if (url.pathname === rscEndpoint) {
     return handleRscEndpoint(request);
   }
 
-  if (url.pathname === ACTION_ENDPOINT) {
+  if (url.pathname === actionEndpoint) {
     return handleActionEndpoint(request);
   }
 

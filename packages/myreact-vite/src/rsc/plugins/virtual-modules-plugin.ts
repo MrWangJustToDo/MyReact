@@ -16,6 +16,7 @@ export const VIRTUAL_SERVER_ACTIONS_INIT = "virtual:my-react-rsc/server-actions-
 export const VIRTUAL_ASSETS_MANIFEST = "virtual:my-react-rsc/assets-manifest";
 export const VIRTUAL_SERVER_REFERENCES = "virtual:my-react-rsc/server-references";
 export const VIRTUAL_ENTRY_BROWSER = "virtual:my-react-rsc/entry-browser";
+export const VIRTUAL_RSC_CONFIG = "virtual:my-react-rsc/config";
 
 /**
  * Resolved virtual module prefix
@@ -76,6 +77,11 @@ export function createVirtualModulesPlugin(manager: RscPluginManager): Plugin {
         return RESOLVED_PREFIX + VIRTUAL_ENTRY_BROWSER;
       }
 
+      // Server-side endpoint configuration
+      if (source === VIRTUAL_RSC_CONFIG) {
+        return RESOLVED_PREFIX + VIRTUAL_RSC_CONFIG;
+      }
+
       return null;
     },
 
@@ -114,6 +120,11 @@ export function createVirtualModulesPlugin(manager: RscPluginManager): Plugin {
       // Browser entry
       if (id === RESOLVED_PREFIX + VIRTUAL_ENTRY_BROWSER) {
         return generateBrowserEntryModule(manager);
+      }
+
+      // Server-side endpoint configuration
+      if (id === RESOLVED_PREFIX + VIRTUAL_RSC_CONFIG) {
+        return generateRscConfigModule(manager);
       }
 
       return null;
@@ -298,6 +309,10 @@ function generateBrowserEntryModule(_manager: RscPluginManager): string {
 export { createFromReadableStream } from "@my-react/react-server/client";
 export { hydrateRoot } from "@my-react/react-dom/client";
 `;
+}
+
+function generateRscConfigModule(manager: RscPluginManager): string {
+  return `export const rscEndpoint = ${JSON.stringify(manager.rscEndpoint)};\nexport const actionEndpoint = ${JSON.stringify(manager.actionEndpoint)};\n`;
 }
 
 /**

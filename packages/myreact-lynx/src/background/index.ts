@@ -1,5 +1,13 @@
 import React from "@my-react/react";
 
+import type { Context } from "react";
+
+// `use` is a React 19-era API. The package's public declaration entry follows
+// the installed React 18 types, so expose the runtime hook with an explicit
+// signature instead of relying on the re-exported `react` types.
+type Use = <T = any>(usable: Promise<T> | Context<T>) => T;
+export const use: Use = (React as unknown as { use: Use }).use;
+
 // Runtime/types from MyReact (`./type`); rslib remaps emit to `@my-react/react`.
 export * from "@my-react/react/type";
 export { React };
@@ -29,6 +37,7 @@ export {
   useEffect,
   useId,
   useImperativeHandle,
+  useInsertionEffect,
   useLayoutEffect,
   useMemo,
   useReducer,

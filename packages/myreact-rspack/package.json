@@ -23,10 +23,10 @@
     "dev": "rslib -w"
   },
   "dependencies": {
-    "@rslib/core": "1.0.2"
+    "@rslib/core": "catalog:"
   },
   "devDependencies": {
-    "@rspack/core": "2.2.7"
+    "@rspack/core": "catalog:"
   },
   "peerDependencies": {
     "@rspack/core": "^2.0.0",

@@ -11,18 +11,18 @@
   },
   "dependencies": {
     "@lynx-js/gesture-runtime": "2.1.3",
-    "@lynx-js/motion": "0.0.8",
-    "@lynx-js/react": "0.129.2",
+    "@lynx-js/motion": "0.0.9",
+    "@lynx-js/react": "0.129.6",
     "@my-react/react": "workspace:*",
     "@my-react/react-lynx": "workspace:*"
   },
   "devDependencies": {
-    "@lynx-js/qrcode-rsbuild-plugin": "0.7.3",
-    "@lynx-js/rspeedy": "0.18.5",
+    "@lynx-js/qrcode-rsbuild-plugin": "0.7.5",
+    "@lynx-js/rspeedy": "catalog:",
     "@lynx-js/types": "4.4.2",
-    "@rsbuild/core": "2.2.9",
+    "@rsbuild/core": "catalog:",
     "@rsbuild/plugin-node-polyfill": "1.4.6",
-    "@rspack/core": "2.2.7",
+    "@rspack/core": "catalog:",
     "@types/react": "catalog:",
     "socket.io-client": "^4.8.3"
   }

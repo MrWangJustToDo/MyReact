@@ -316,7 +316,7 @@ export function pluginMyReactLynx(options: PluginMyReactLynxOptions = {}): Rsbui
   return {
     name: PLUGIN_NAME,
     // Must run after lynx core plugins
-    pre: ["lynx:rsbuild:plugin-api", "lynx:config"],
+    pre: ["lynx:rsbuild:plugin-api", "lynx:rsbuild:config"],
 
     setup(api) {
       api.modifyRsbuildConfig((config, { mergeRsbuildConfig }) => {
@@ -342,11 +342,22 @@ export function pluginMyReactLynx(options: PluginMyReactLynxOptions = {}): Rsbui
         // Check if React Refresh should be enabled
         const isDev = process.env.NODE_ENV !== "production";
         const enableRefresh = isDev && reactRefresh;
+        const profileEnv = process.env.REACT_PROFILE;
+        const enableProfile = profileEnv === undefined ? isDev : profileEnv !== "false";
 
         return mergeRsbuildConfig(config, {
           source: {
             define: {
               __DEV__: "process.env.NODE_ENV !== 'production'",
+              __PROFILE__: JSON.stringify(enableProfile),
+              __ALOG__: JSON.stringify(process.env.REACT_ALOG === "true"),
+              __ALOG_ELEMENT_API__: JSON.stringify(process.env.REACT_ALOG_ELEMENT_API === "true"),
+              __EXTRACT_STR__: "false",
+              __FIRST_SCREEN_SYNC_TIMING__: JSON.stringify("immediately"),
+              __GLOBAL_PROPS_MODE__: JSON.stringify("event"),
+              __ENABLE_SSR__: "false",
+              __DISABLE_CREATE_SELECTOR_QUERY_INCOMPATIBLE_WARNING__: "false",
+              __REACT_DEVTOOL__: JSON.stringify(isDev || Boolean(process.env.REACT_DEVTOOL)),
               __HMR__: enableRefresh,
               __DEVTOOL__: typeof reactDevTool === "boolean" ? reactDevTool : JSON.stringify(reactDevTool),
               __MY_REACT_LYNX_AUTO_PIXEL_UNIT__: JSON.stringify(autoPixelUnit),

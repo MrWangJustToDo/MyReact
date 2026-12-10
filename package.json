@@ -86,5 +86,11 @@
     "ts-node": "catalog:",
     "tslib": "catalog:",
     "typescript": "catalog:"
+  },
+  "pnpm": {
+    "overrides": {
+      "@rsbuild/core": "2.3.3",
+      "@rspack/core": "2.3.7"
+    }
   }
 }

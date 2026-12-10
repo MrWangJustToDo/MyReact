@@ -11,12 +11,12 @@ Careful comparison of **ReactLynx** (official full set), **VueLynx**, and **MyRe
 
 ## Source pins (re-audited)
 
-| Tree         | Path                    | Version / audit          | Package version                            |
-| ------------ | ----------------------- | ------------------------ | ------------------------------------------ |
-| ReactLynx    | npm `@lynx-js/react`    | **0.129.2** (2026-11-06) | `@lynx-js/react` **0.129.2**               |
-| Toolchain    | npm `@lynx-js/rspeedy`  | **0.18.5**               | Rsbuild 2.2.9 / Rspack 2.2.7 / Rslib 1.0.2 |
-| VueLynx      | npm `vue-lynx`          | **0.5.1** (2026-07)      | `vue-lynx` **0.5.1**                       |
-| MyReact Lynx | `packages/myreact-lynx` | workspace                | `@my-react/react-lynx` **0.0.10**          |
+| Tree         | Path                    | Version / audit          | Package version                                                          |
+| ------------ | ----------------------- | ------------------------ | ------------------------------------------------------------------------ |
+| ReactLynx    | npm `@lynx-js/react`    | **0.129.6** (2026-12-09) | `@lynx-js/react` **0.129.6**                                             |
+| Toolchain    | npm `@lynx-js/rspeedy`  | **0.19.2**               | Rsbuild 2.3.3 / Rspack 2.3.7 / Rslib 1.0.2 (overridden to Rsbuild 2.3.3) |
+| VueLynx      | npm `vue-lynx`          | **0.5.1** (2026-07)      | `vue-lynx` **0.5.1**                                                     |
+| MyReact Lynx | `packages/myreact-lynx` | workspace                | `@my-react/react-lynx` **0.0.10**                                        |
 
 Evidence is from these trees’ runtime + plugin source (not docs alone).
 
@@ -96,7 +96,7 @@ MyReact:    loadTemplate → [IFR?] MT sync mount : empty page → BG ops (+ IFR
 | ------------------------------------------------------------------------- | :--------: | :-------------------------: | :-------------------------: | ---------------------------------------------------------------------------------------------- |
 | `'main thread'` + SWC worklet                                             |     ✅     |             ✅              |             ✅              |                                                                                                |
 | `runOnMainThread`                                                         |     ✅     |             ✅              |             ✅              |                                                                                                |
-| `runOnBackground`                                                         |     ✅     |             ✅              |             ✅              |                                                                                                |
+| `runOnBackground`                                                         |     ✅     |             ✅              |             ✅              | 0.129.4+ `releaseBackgroundWorkletCtx` registry cleanup + pre-hydration `_hydratedEpoch` delay |
 | `useMainThreadRef` / `MainThreadRef`                                      |     ✅     |             ✅              |             ✅              |                                                                                                |
 | `MainThreadObject` (`useMainThreadObject` / `defineMainThreadObjectType`) |     ✅     |              —              |             ✅              | RL 0.127+; handle wire format `_wvid/_initValue/_type`, factory descriptor re-registered on MT |
 | `with { runtime: 'shared' }`                                              |     ✅     |             ✅              |             ✅              |                                                                                                |
@@ -157,14 +157,14 @@ MyReact:    loadTemplate → [IFR?] MT sync mount : empty page → BG ops (+ IFR
 
 ## 8. Data & app APIs
 
-| Feature                                     | ReactLynx |          VueLynx           |     MyReact     | Notes                                                                   |
-| ------------------------------------------- | :-------: | :------------------------: | :-------------: | ----------------------------------------------------------------------- |
-| `processData` Lepus hook                    |    ✅     |     ◐ passthrough stub     |       ✅        | VL comment: “no data processors”                                        |
-| `registerDataProcessors` / named processors |    ✅     |             ❌             |       ✅        |                                                                         |
-| `useInitData` / `useInitDataChanged`        |    ✅     |             ❌             |       ✅        |                                                                         |
-| `withInitDataInState`                       |    ✅     |             —              |       ✅        |                                                                         |
-| `useGlobalProps` / changed                  |    ✅     |             ❌             |       ✅        | 0.129.2 event/reactive `globalPropsMode`; unset keeps legacy event mode |
-| Framework ecosystem                         |   React   | Vue Router / Pinia / Query | React + MyReact |                                                                         |
+| Feature                                     | ReactLynx |          VueLynx           |     MyReact     | Notes                                                                    |
+| ------------------------------------------- | :-------: | :------------------------: | :-------------: | ------------------------------------------------------------------------ |
+| `processData` Lepus hook                    |    ✅     |     ◐ passthrough stub     |       ✅        | VL comment: “no data processors”                                         |
+| `registerDataProcessors` / named processors |    ✅     |             ❌             |       ✅        |                                                                          |
+| `useInitData` / `useInitDataChanged`        |    ✅     |             ❌             |       ✅        |                                                                          |
+| `withInitDataInState`                       |    ✅     |             —              |       ✅        |                                                                          |
+| `useGlobalProps` / changed                  |    ✅     |             ❌             |       ✅        | 0.129.2+ event/reactive `globalPropsMode`; unset keeps legacy event mode |
+| Framework ecosystem                         |   React   | Vue Router / Pinia / Query | React + MyReact |                                                                          |
 
 ---
 
@@ -203,7 +203,7 @@ MyReact:    loadTemplate → [IFR?] MT sync mount : empty page → BG ops (+ IFR
 3. **Element Templates**: Vue ✅ and React ◐ are **different mechanisms**; do not treat as the same feature.
 4. **IFR**: ReactLynx = always (Snapshot). VueLynx = opt-in since 0.5. MyReact = opt-in `enableIFR` (true mount); first-screen **patch flags ≠ IFR**.
 5. **initData**: MyReact ≈ ReactLynx API surface; Vue only stubs `processData`.
-6. Package version: MyReact Lynx is **0.0.10**; upstream pin is **@lynx-js/react 0.129.2**.
+6. Package version: MyReact Lynx is **0.0.10**; upstream pin is **@lynx-js/react 0.129.6**.
 
 ---
 

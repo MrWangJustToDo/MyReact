@@ -4,7 +4,7 @@ Rsbuild / Rspeedy plugin for Lynx dual-thread apps (Background reconciler + Main
 
 Entry: `pluginMyReactLynx()` from `@my-react/react-lynx/plugin`.
 
-Toolchain pins (aligned with ReactLynx 0.129.2): Rspeedy **0.18.5** → Rsbuild **2.2.9** → Rspack **2.2.7**; Rslib **1.0.2**. The workspace override keeps a single `@rspack/core@2.2.7` for Lynx / Rspeedy / myreact-rspack.
+Toolchain pins: Rspeedy **0.19.2** → Rsbuild **2.3.3** → Rspack **2.3.7**. Rslib stays at **1.0.2**, but its declared Rsbuild `~2.2.9` range is overridden to **2.3.3** in the root `pnpm.overrides`, so package builds and the app share one Rsbuild/Rspack pair. Lynx intermediates are emitted under `.lynx/<entry>/`.
 
 ---
 
@@ -16,7 +16,7 @@ Order matters — especially thread-defines vs worklet loaders.
 pluginMyReactLynx.setup
 ├── modifyRsbuildConfig
 │   ├── source.include (compile nm JS + @lynx-js JSX when unset)
-│   ├── defines: __DEV__ / __HMR__ / __DEVTOOL__ / auto-pixel / __MY_REACT_LYNX_IFR__
+│   ├── defines: __DEV__ / __PROFILE__ / __REACT_DEVTOOL__ / __HMR__ / auto-pixel / __MY_REACT_LYNX_IFR__
 │   └── SWC JSX (importSource=@my-react/react-lynx, throwIfNamespace:false)
 ├── modifyBundlerChain
 │   ├── alias @my-react/react-lynx, @lynx-js/react/internal → shim, @lynx-js/react/compat → root

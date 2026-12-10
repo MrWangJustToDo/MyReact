@@ -51,16 +51,26 @@ interface JsFnHandle {
   _jsFnId?: number;
   _execId?: number;
   _isFirstScreen?: boolean;
+  _hydratedEpoch?: number;
   _error?: string;
 }
 
 interface LynxWorkletImpl {
   _runOnBackgroundDelayImpl?: {
+    hasHydrated?: boolean;
+    epoch?: number;
     delayRunOnBackground(fnObj: JsFnHandle, fn: (fnId: number, execId: number) => void): void;
   };
 }
 
 declare const lynxWorkletImpl: LynxWorkletImpl | undefined;
+
+function shouldDelayRunOnBackground(handle: JsFnHandle): boolean {
+  if (handle._isFirstScreen) return true;
+  if (handle._hydratedEpoch === undefined) return false;
+  const delayImpl = typeof lynxWorkletImpl !== "undefined" ? lynxWorkletImpl?._runOnBackgroundDelayImpl : undefined;
+  return Boolean(delayImpl && !delayImpl.hasHydrated && handle._hydratedEpoch !== delayImpl.epoch);
+}
 
 export function runOnBackground(handle: JsFnHandle): (...args: unknown[]) => Promise<unknown> {
   return async (...params: unknown[]): Promise<unknown> => {
@@ -69,8 +79,9 @@ export function runOnBackground(handle: JsFnHandle): (...args: unknown[]) => Pro
       const resolveId = nextResolveId++;
       resolveMap!.set(resolveId, resolve);
 
-      // First-screen delay (worklet-runtime handles this if needed)
-      if (handle._isFirstScreen && typeof lynxWorkletImpl !== "undefined" && lynxWorkletImpl?._runOnBackgroundDelayImpl) {
+      // The worklet runtime delays first-screen and pre-hydration handles until
+      // the owning template's hydration patch is applied.
+      if (shouldDelayRunOnBackground(handle) && typeof lynxWorkletImpl !== "undefined" && lynxWorkletImpl?._runOnBackgroundDelayImpl) {
         lynxWorkletImpl._runOnBackgroundDelayImpl.delayRunOnBackground(handle, (fnId: number, execId: number) => {
           dispatch(fnId, params, execId, resolveId);
         });

@@ -11,6 +11,7 @@
 import type { JsFnHandle } from "@lynx-js/react/worklet-runtime/bindings";
 
 const RUN_ON_BACKGROUND = "Lynx.Worklet.runOnBackground";
+const RELEASE_BACKGROUND_WORKLET_CTX = "Lynx.Worklet.releaseBackgroundWorkletCtx";
 const FUNCTION_CALL_RET = "Lynx.Worklet.FunctionCallRet";
 
 // ---------------------------------------------------------------------------
@@ -95,6 +96,28 @@ export function registerWorkletCtx(ctx: Worklet): void {
 function init(): void {
   execIdMap = new WorkletExecIdMap();
   lynx.getCoreContext().addEventListener(RUN_ON_BACKGROUND, runJSFunction);
+  // The main thread's JsFunctionLifecycleManager emits this event when the
+  // last MT handle to an execId is collected. Without removing the execId here
+  // the background registry grows for the lifetime of the JS context.
+  lynx.getCoreContext().addEventListener(RELEASE_BACKGROUND_WORKLET_CTX, releaseWorkletCtx);
+}
+
+function releaseWorkletCtx(event: { data?: unknown }): void {
+  let ids: unknown = event.data;
+  if (typeof ids === "string") {
+    try {
+      ids = JSON.parse(ids);
+    } catch {
+      return;
+    }
+  }
+  if (!Array.isArray(ids)) {
+    ids = (ids as { data?: unknown } | undefined)?.data;
+  }
+  if (!Array.isArray(ids)) return;
+  for (const id of ids) {
+    if (typeof id === "number") execIdMap?.remove(id);
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -79,19 +79,19 @@
     "@lynx-js/chunk-loading-webpack-plugin": "^0.4.3",
     "@lynx-js/css-extract-webpack-plugin": "^0.11.2",
     "@lynx-js/gesture-runtime": "^2.1.3",
-    "@lynx-js/react": "^0.129.2",
+    "@lynx-js/react": "0.129.6",
     "@lynx-js/runtime-wrapper-webpack-plugin": "^0.2.6",
-    "@lynx-js/template-webpack-plugin": "^0.16.7",
+    "@lynx-js/template-webpack-plugin": "^0.16.11",
     "@lynx-js/webpack-dev-transport": "^0.4.1",
     "@my-react/react-refresh": "^0.3.30",
     "@my-react/react-refresh-tools": "^0.0.41"
   },
   "devDependencies": {
-    "@lynx-js/type-element-api": "0.0.12",
+    "@lynx-js/type-element-api": "0.0.13",
     "@lynx-js/types": "4.4.2",
-    "@rsbuild/core": "2.2.9",
-    "@rslib/core": "1.0.2",
-    "@rspack/core": "2.2.7",
+    "@rsbuild/core": "catalog:",
+    "@rslib/core": "catalog:",
+    "@rspack/core": "catalog:",
     "@types/react": "catalog:"
   },
   "peerDependencies": {

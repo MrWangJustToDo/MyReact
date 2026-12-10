@@ -366,7 +366,7 @@ const PLUGIN_ENCODE = "lynx:myreact-encode";
 const PLUGIN_WEB_ENCODE = "lynx:myreact-web-encode";
 const PLUGIN_CSS_CONFIG = "lynx:myreact-css-config";
 
-const DEFAULT_INTERMEDIATE = ".rspeedy";
+const DEFAULT_INTERMEDIATE = ".lynx";
 
 const _dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -421,17 +421,9 @@ export function applyEntry(api: RsbuildPluginAPI, opts: ApplyEntryOptions = {}):
     },
   });
 
-  // Read Lynx engine config from pluginLynxConfig if present.
-  const sLynxConfig = Symbol.for("lynx.config");
-  const exposedConfig = api.useExposed(sLynxConfig) as { config: Record<string, unknown> } | undefined;
-  if (exposedConfig) {
-    const configKeys: Array<keyof ApplyEntryOptions> = ["enableCSSSelector", "enableCSSInheritance", "customCSSInheritanceList", "enableCSSInlineVariables"];
-    for (const key of configKeys) {
-      if (Object.hasOwn(exposedConfig.config, key)) {
-        (opts as Record<string, unknown>)[key] = exposedConfig.config[key];
-      }
-    }
-  }
+  // Lynx engine configuration is passed through `pluginMyReactLynx()` directly.
+  // `@lynx-js/rsbuild-plugin` exposes its own engine config for the official
+  // ReactLynx DSL, but it does not carry MyReact's CSS/transform options.
 
   // Default to no automatic vendor splitting — Lynx prefers self-contained
   // entry bundles. (Rsbuild 2: `splitChunks: false` replaces
@@ -474,15 +466,16 @@ export function applyEntry(api: RsbuildPluginAPI, opts: ApplyEntryOptions = {}):
   applyWorkletLoaders(api, workletPackages, enableIFR);
 
   api.modifyBundlerChain((chain, { environment, isDev, isProd }) => {
-    const isRspeedy = api.context.callerName === "rspeedy";
-    if (!isRspeedy) return;
-
     const isLynx = environment.name === "lynx" || environment.name.startsWith("lynx-");
     const isWeb = environment.name === "web" || environment.name.startsWith("web-");
 
-    // HMR / Live Reload — match @lynx-js/react-rsbuild-plugin + rspeedy 0.15:
-    // enable for BOTH lynx and web. Rspeedy 0.15.2 stopped giving the web
-    // environment Rsbuild's `target: 'web'` HMR client (which crashed on
+    // Rspeedy, Rsbuild CLI, Rslib and programmatic createRspeedy callers all
+    // reach this hook. Scope the rewrite by environment instead of caller.
+    if (!isLynx && !isWeb) return;
+
+    // HMR / Live Reload — keep the Lynx transport for both lynx and web.
+    // Rspeedy 0.15.2 stopped giving the web environment Rsbuild's
+    // `target: 'web'` HMR client (which crashed on
     // `lynx.requireModuleAsync`); web now uses the same Lynx transport as lynx.
     const { hmr, liveReload } = environment.config.dev ?? {};
     const enabledHMR = isDev && hmr !== false;

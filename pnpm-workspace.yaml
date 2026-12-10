@@ -5,13 +5,18 @@ packages:
   - "site/*"
   - "site/!lib"
 
-# Keep Lynx / Rspeedy / myreact-rspack on one @rspack/core.
-# Rspeedy 0.18.5 -> @rsbuild/core 2.2.9 -> @rspack/core ~2.2.7.
-# Otherwise rsdoctor's peer pulls a parallel @rspack/core into the rspeedy graph.
-overrides:
-  "@rspack/core": "2.2.7"
+# Use one Rsbuild/Rspack pair across the workspace. Rspeedy 0.19.2 pins
+# Rsbuild 2.3.3; Rslib 1.0.2's declared ~2.2.9 is overridden to 2.3.3 so
+# package builds do not fork the toolchain. The versions live in root
+# package.json `pnpm.overrides` because this repository runs pnpm 9.12.
 
 catalog:
+  "@lynx-js/rspeedy": 0.19.2
+  "@rsbuild/core": 2.3.3
+  "@rslib/core": 1.0.2
+  "@rspack/cli": 2.3.7
+  "@rspack/core": 2.3.7
+  "@rspack/dev-server": 2.2.3
   "@canvas-ui/react": ^2.0.0
   "@apollo/client": ^3.14.0
   "@graphql-codegen/add": ^5.0.3

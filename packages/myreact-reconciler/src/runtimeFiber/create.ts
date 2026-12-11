@@ -1,5 +1,6 @@
 import { PATCH_TYPE, exclude } from "@my-react/react-shared";
 
+import { getKeepVisibleRecorder } from "../runtimeUpdate";
 import { fiberToDispatchMap, safeCallWithCurrentFiber } from "../share";
 
 import { MyReactFiberNode } from "./instance";
@@ -22,6 +23,8 @@ export function createFiberNode(
   const newFiberNode = new MyReactFiberNode(element);
 
   fiberToDispatchMap.set(newFiberNode, renderDispatch);
+
+  getKeepVisibleRecorder(renderDispatch)?.trackCreated(newFiberNode);
 
   newFiberNode.parent = parent;
 

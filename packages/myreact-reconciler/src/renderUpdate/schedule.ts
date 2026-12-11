@@ -44,7 +44,7 @@ function scheduleUpdateFromRoot(renderDispatch: CustomRenderDispatch) {
         });
       }
 
-      updateSyncFromRoot(renderDispatch);
+      updateSyncFromRoot(renderDispatch, allLive);
     } else {
       renderDispatch.resetYield();
 
@@ -56,7 +56,7 @@ function scheduleUpdateFromRoot(renderDispatch: CustomRenderDispatch) {
         });
       }
 
-      updateConcurrentFromRoot(renderDispatch);
+      updateConcurrentFromRoot(renderDispatch, allLive);
     }
   } else {
     if (__DEV__) currentTriggerFiber.current = null;

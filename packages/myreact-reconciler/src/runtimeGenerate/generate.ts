@@ -2,6 +2,7 @@ import { __my_react_shared__, createElement, isValidElement } from "@my-react/re
 import { Fragment, ListTree, STATE_TYPE, exclude, include } from "@my-react/react-shared";
 
 import { createFiberNode, updateFiberNode } from "../runtimeFiber";
+import { getKeepVisibleRecorder } from "../runtimeUpdate";
 import { checkIsSameType, NODE_TYPE } from "../share";
 
 import type { CustomRenderDispatch } from "../renderDispatch";
@@ -160,6 +161,8 @@ export function transformChildrenFiber(renderDispatch: CustomRenderDispatch, par
   if (isUpdate || isHMR) {
     const { existingChildrenMap, existingChildrenArray } = getExistingChildren(parentFiber);
 
+    getKeepVisibleRecorder(renderDispatch)?.recordChild(parentFiber, parentFiber.child);
+
     parentFiber.child = null;
 
     const typedParentFiber = parentFiber as MyReactFiberNodeDev;
@@ -207,6 +210,8 @@ export function transformChildrenFiber(renderDispatch: CustomRenderDispatch, par
       typedParentFiber._debugRenderChildrenCurrent && (typedParentFiber._debugRenderChildrenPrevious = typedParentFiber._debugRenderChildrenCurrent);
       typedParentFiber._debugRenderChildrenCurrent = [];
     }
+
+    getKeepVisibleRecorder(renderDispatch)?.recordChild(parentFiber, parentFiber.child);
 
     parentFiber.child = null;
 

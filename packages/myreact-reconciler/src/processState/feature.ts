@@ -20,7 +20,7 @@ export type UpdateQueueDev = UpdateQueue<{
 
 const { currentComponentFiber, currentRunningFiber } = __my_react_internal__;
 
-const { enableDebugFiled, enableSyncFlush } = __my_react_shared__;
+const { enableDebugFiled, enableSyncFlush, enableKeepVisibleOnSuspend, currentTransitionDepth } = __my_react_shared__;
 
 const MAX_UPDATE_COUNT = 25;
 
@@ -52,6 +52,12 @@ export function processState(renderDispatch: CustomRenderDispatch, _params: Upda
     typeof _params.isImmediate === "boolean"
       ? _params.isImmediate
       : _params.isRetrigger || (renderDispatch.isAppMounted ? !!currentRunningFiber.current : false) || enableSyncFlush.current;
+
+  // Stamp the transition on the fiber: the render is scheduled asynchronously, so
+  // `currentTransitionDepth` is already back to zero by the time it runs.
+  if (enableKeepVisibleOnSuspend.current && currentTransitionDepth.current && ownerFiber) {
+    ownerFiber.updateInTransition = true;
+  }
 
   safeCallWithCurrentFiber({
     fiber: ownerFiber,

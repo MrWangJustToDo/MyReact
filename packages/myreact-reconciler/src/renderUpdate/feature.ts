@@ -2,10 +2,18 @@ import { __my_react_internal__, __my_react_shared__ } from "@my-react/react/type
 import { include, STATE_TYPE } from "@my-react/react-shared";
 
 import { type CustomRenderDispatch } from "../renderDispatch";
-import { processAsyncLoadListOnUpdate, updateLoopConcurrentFromRoot, updateLoopSyncFromRoot } from "../runtimeUpdate";
+import {
+  beginKeepVisibleSnapshot,
+  discardKeepVisibleSnapshot,
+  processAsyncLoadListOnUpdate,
+  updateLoopConcurrentFromRoot,
+  updateLoopSyncFromRoot,
+} from "../runtimeUpdate";
 import { resetLogScope, safeCall, setLogScope } from "../share";
 
 import { scheduleNext } from "./schedule";
+
+import type { MyReactFiberNode } from "../runtimeFiber";
 
 const { globalLoop, currentScheduler } = __my_react_internal__;
 
@@ -13,6 +21,8 @@ const { enableScopeTreeLog } = __my_react_shared__;
 
 function finishUpdateSyncFromRoot(renderDispatch: CustomRenderDispatch) {
   const commitList = renderDispatch.pendingCommitFiberList;
+
+  discardKeepVisibleSnapshot(renderDispatch);
 
   renderDispatch.resetUpdateFlowRuntimeFiber();
 
@@ -35,12 +45,14 @@ function finishUpdateSyncFromRoot(renderDispatch: CustomRenderDispatch) {
     });
 }
 
-export function updateSyncFromRoot(renderDispatch: CustomRenderDispatch) {
+export function updateSyncFromRoot(renderDispatch: CustomRenderDispatch, updatingFibers?: MyReactFiberNode[]) {
   globalLoop.current = true;
 
   const renderScheduler = currentScheduler.current;
 
   __DEV__ && enableScopeTreeLog.current && setLogScope();
+
+  beginKeepVisibleSnapshot(renderDispatch, updatingFibers);
 
   updateLoopSyncFromRoot(renderDispatch);
 
@@ -59,6 +71,8 @@ export function updateSyncFromRoot(renderDispatch: CustomRenderDispatch) {
 
 function finishUpdateConcurrentFromRoot(renderDispatch: CustomRenderDispatch) {
   const commitList = renderDispatch.pendingCommitFiberList;
+
+  discardKeepVisibleSnapshot(renderDispatch);
 
   renderDispatch.resetUpdateFlowRuntimeFiber();
 
@@ -121,12 +135,14 @@ function updateConcurrentNextFrame(renderDispatch: CustomRenderDispatch) {
   }
 }
 
-export function updateConcurrentFromRoot(renderDispatch: CustomRenderDispatch) {
+export function updateConcurrentFromRoot(renderDispatch: CustomRenderDispatch, updatingFibers?: MyReactFiberNode[]) {
   globalLoop.current = true;
 
   const renderScheduler = currentScheduler.current;
 
   __DEV__ && enableScopeTreeLog.current && setLogScope();
+
+  beginKeepVisibleSnapshot(renderDispatch, updatingFibers);
 
   const hasSync = updateLoopConcurrentFromRoot(renderDispatch);
 

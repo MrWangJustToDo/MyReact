@@ -53,6 +53,16 @@ export class MyReactFiberNode implements RenderFiber {
 
   updateQueue: ListTree<UpdateQueue> | null;
 
+  /**
+   * The update was scheduled inside `startTransition`.
+   *
+   * `processState` runs while the transition callback is still on the stack, but the
+   * actual render happens later (micro task / yield), so the transition counter is already
+   * back to zero by then. Stamping the fiber here keeps the information until the update
+   * is dispatched.
+   */
+  updateInTransition?: boolean;
+
   pendingProps: MyReactElement["props"] = emptyProps;
 
   memoizedProps: MyReactElement["props"] = emptyProps;

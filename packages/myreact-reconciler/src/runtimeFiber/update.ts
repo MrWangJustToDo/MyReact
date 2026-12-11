@@ -1,5 +1,6 @@
 import { exclude, include, isNormalEquals, merge, remove, STATE_TYPE } from "@my-react/react-shared";
 
+import { getKeepVisibleRecorder } from "../runtimeUpdate";
 import { NODE_TYPE } from "../share";
 
 import type { CustomRenderDispatch } from "../renderDispatch";
@@ -24,6 +25,15 @@ export function updateFiberNode(
   const prevProps = fiber.memoizedProps;
 
   const prevRef = fiber.ref;
+
+  const keepVisibleRecorder = getKeepVisibleRecorder(renderDispatch);
+
+  // Record before *anything* mutates the fiber: `parent` is overwritten on the next line,
+  // and a snapshot taken afterwards would restore the new parent instead of the committed
+  // one, leaving the rolled-back tree pointing at the discarded layout.
+  keepVisibleRecorder?.recordSibling(fiber, fiber.sibling);
+
+  keepVisibleRecorder?.recordElement(fiber);
 
   fiber.parent = parent;
 

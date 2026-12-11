@@ -144,6 +144,34 @@ export const enableSuspenseRoot = createRef(true);
 /**
  * @internal
  *
+ * Keep already-committed content on screen while an **update** suspends.
+ *
+ * By default an update that suspends hides the boundary (`isHidden = true`) and
+ * commits the fallback, which replaces content that was already visible — the
+ * RSC action/navigation "Loading" flash. With this enabled the current work is
+ * discarded instead: nothing is committed, the previous DOM stays untouched, and
+ * the pending promise re-runs the update once it settles, so the old content
+ * transitions straight to the new one.
+ *
+ * Experimental: only affects the update path, never the initial mount.
+ */
+export const enableKeepVisibleOnSuspend = createRef(false);
+
+/**
+ * @internal
+ *
+ * Nesting depth of `startTransition` callbacks that are currently executing.
+ *
+ * React only suppresses the Suspense fallback for updates scheduled inside a transition;
+ * a plain `setState` that suspends must still show the fallback. `startTransition` in
+ * MyReact is a plain `yieldTask`, so this counter is what lets the reconciler tell the two
+ * cases apart.
+ */
+export const currentTransitionDepth = createRef(0);
+
+/**
+ * @internal
+ *
  * When enabled, `ref` is treated as a regular prop (React 19 behaviour).
  * When disabled, `ref` is stripped from props and only available via the
  * second argument of `forwardRef` render functions.

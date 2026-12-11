@@ -1,6 +1,6 @@
 {
   "name": "server",
-  "hash": "c906f0476d4ed35d3678",
+  "hash": "42cd017b0193550bc678",
   "publicPath": "/MyReact/client/",
   "outputPath": "/home/runner/work/MyReact/MyReact/ui/ssr-example/dist/server",
   "assetsByChunkName": {
@@ -8,22 +8,22 @@
       "app.js"
     ],
     "common-Layout": [
-      "common-Layout-6a4fcd3b1a3f734cca01.js"
+      "common-Layout-1bb8cbfa47bae37d2bb6.js"
     ],
     "pages-": [
-      "pages--01c2a80b2338184e874d.js"
+      "pages--08fc4a2edc16eb30a18f.js"
     ],
     "pages-404": [
-      "pages-404-872ef09105da200bb86b.js"
+      "pages-404-909d91261f779fbadb82.js"
     ],
     "pages-About": [
-      "pages-About-1c5b98639af6904a61ec.js"
+      "pages-About-c27f827f7c63ca966c21.js"
     ],
     "pages-Blog": [
-      "pages-Blog-3845f936713ed16b2902.js"
+      "pages-Blog-148d9739a4000bca8309.js"
     ],
     "pages-Excalidraw": [
-      "pages-Excalidraw-0bc1eeef6afa0f4a71c5.js"
+      "pages-Excalidraw-ab8dd6005496b0fd87c0.js"
     ]
   },
   "assets": [
@@ -57,18 +57,18 @@
     },
     {
       "type": "asset",
-      "name": "641-107477b333ea47bcf9ca.js",
-      "size": 325364,
+      "name": "484-09aa54a27a8d7f7b1eda.js",
+      "size": 329599,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "107477b333ea47bcf9ca",
+        "contenthash": "09aa54a27a8d7f7b1eda",
         "javascriptModule": false,
         "minimized": true,
         "related": {
-          "license": "641-107477b333ea47bcf9ca.js.LICENSE.txt"
+          "license": "484-09aa54a27a8d7f7b1eda.js.LICENSE.txt"
         }
       },
       "chunkNames": [],
@@ -77,14 +77,14 @@
       "auxiliaryChunkIdHints": [],
       "filteredRelated": 1,
       "chunks": [
-        641
+        484
       ],
       "auxiliaryChunks": []
     },
     {
       "type": "asset",
       "name": "app.js",
-      "size": 289943,
+      "size": 289944,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
@@ -133,14 +133,14 @@
     },
     {
       "type": "asset",
-      "name": "868-dd83f2168df812ef8e4e.js",
+      "name": "323-1830821ec3a395561b8c.js",
       "size": 120385,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "dd83f2168df812ef8e4e",
+        "contenthash": "1830821ec3a395561b8c",
         "javascriptModule": false,
         "minimized": true
       },
@@ -149,20 +149,20 @@
       "auxiliaryChunkNames": [],
       "auxiliaryChunkIdHints": [],
       "chunks": [
-        868
+        323
       ],
       "auxiliaryChunks": []
     },
     {
       "type": "asset",
-      "name": "pages--01c2a80b2338184e874d.js",
-      "size": 78108,
+      "name": "pages--08fc4a2edc16eb30a18f.js",
+      "size": 78113,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "01c2a80b2338184e874d",
+        "contenthash": "08fc4a2edc16eb30a18f",
         "javascriptModule": false,
         "minimized": true
       },
@@ -207,18 +207,18 @@
     },
     {
       "type": "asset",
-      "name": "96d06eae4c0ea8bc5471.mjs",
-      "size": 65671,
+      "name": "7978120f5303823aacc6.mjs",
+      "size": 65720,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "sourceFilename": "../../packages/myreact-terminal/dist/esm/worker-entry.mjs",
         "immutable": true,
-        "contenthash": "96d06eae4c0ea8bc5471",
+        "contenthash": "7978120f5303823aacc6",
         "minimized": true,
         "related": {
-          "license": "96d06eae4c0ea8bc5471.mjs.LICENSE.txt"
+          "license": "7978120f5303823aacc6.mjs.LICENSE.txt"
         }
       },
       "chunkNames": [],
@@ -228,19 +228,19 @@
       "filteredRelated": 1,
       "chunks": [],
       "auxiliaryChunks": [
-        641
+        484
       ]
     },
     {
       "type": "asset",
-      "name": "pages-Blog-3845f936713ed16b2902.js",
-      "size": 23604,
+      "name": "pages-Blog-148d9739a4000bca8309.js",
+      "size": 23606,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "3845f936713ed16b2902",
+        "contenthash": "148d9739a4000bca8309",
         "javascriptModule": false,
         "minimized": true
       },
@@ -257,14 +257,14 @@
     },
     {
       "type": "asset",
-      "name": "common-Layout-6a4fcd3b1a3f734cca01.js",
+      "name": "common-Layout-1bb8cbfa47bae37d2bb6.js",
       "size": 17961,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "6a4fcd3b1a3f734cca01",
+        "contenthash": "1bb8cbfa47bae37d2bb6",
         "javascriptModule": false,
         "minimized": true
       },
@@ -281,14 +281,14 @@
     },
     {
       "type": "asset",
-      "name": "319-723fcbec8cf36fbebe97.js",
+      "name": "438-5b7f7b64dd9bf136f17f.js",
       "size": 7625,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "723fcbec8cf36fbebe97",
+        "contenthash": "5b7f7b64dd9bf136f17f",
         "javascriptModule": false,
         "minimized": true
       },
@@ -297,20 +297,20 @@
       "auxiliaryChunkNames": [],
       "auxiliaryChunkIdHints": [],
       "chunks": [
-        319
+        438
       ],
       "auxiliaryChunks": []
     },
     {
       "type": "asset",
-      "name": "923-c3bf0aaa11f4f24c75ed.js",
+      "name": "790-e037db04914bd82a5b94.js",
       "size": 2921,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "c3bf0aaa11f4f24c75ed",
+        "contenthash": "e037db04914bd82a5b94",
         "javascriptModule": false,
         "minimized": true
       },
@@ -319,20 +319,20 @@
       "auxiliaryChunkNames": [],
       "auxiliaryChunkIdHints": [],
       "chunks": [
-        923
+        790
       ],
       "auxiliaryChunks": []
     },
     {
       "type": "asset",
-      "name": "181-380b80f46628e04c1144.js",
+      "name": "958-2170aae46405e2589ec8.js",
       "size": 1900,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "380b80f46628e04c1144",
+        "contenthash": "2170aae46405e2589ec8",
         "javascriptModule": false,
         "minimized": true
       },
@@ -341,20 +341,20 @@
       "auxiliaryChunkNames": [],
       "auxiliaryChunkIdHints": [],
       "chunks": [
-        181
+        958
       ],
       "auxiliaryChunks": []
     },
     {
       "type": "asset",
-      "name": "62-9e93fabbd0bd792a1116.js",
-      "size": 1564,
+      "name": "101-77a8790bb5d1fa2d8f8b.js",
+      "size": 1566,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "9e93fabbd0bd792a1116",
+        "contenthash": "77a8790bb5d1fa2d8f8b",
         "javascriptModule": false,
         "minimized": true
       },
@@ -363,7 +363,7 @@
       "auxiliaryChunkNames": [],
       "auxiliaryChunkIdHints": [],
       "chunks": [
-        62
+        101
       ],
       "auxiliaryChunks": []
     },
@@ -395,14 +395,14 @@
     },
     {
       "type": "asset",
-      "name": "931-51100db9ff3e524399b0.js",
-      "size": 1235,
+      "name": "566-d478b1e8ebcda2d97130.js",
+      "size": 1236,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "51100db9ff3e524399b0",
+        "contenthash": "d478b1e8ebcda2d97130",
         "javascriptModule": false,
         "minimized": true
       },
@@ -411,20 +411,20 @@
       "auxiliaryChunkNames": [],
       "auxiliaryChunkIdHints": [],
       "chunks": [
-        931
+        566
       ],
       "auxiliaryChunks": []
     },
     {
       "type": "asset",
-      "name": "962-524e84b6e3223db9ca42.js",
+      "name": "847-7811ae8a5bc9c4524ea7.js",
       "size": 1082,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "524e84b6e3223db9ca42",
+        "contenthash": "7811ae8a5bc9c4524ea7",
         "javascriptModule": false,
         "minimized": true
       },
@@ -433,20 +433,20 @@
       "auxiliaryChunkNames": [],
       "auxiliaryChunkIdHints": [],
       "chunks": [
-        962
+        847
       ],
       "auxiliaryChunks": []
     },
     {
       "type": "asset",
-      "name": "pages-Excalidraw-0bc1eeef6afa0f4a71c5.js",
+      "name": "pages-Excalidraw-ab8dd6005496b0fd87c0.js",
       "size": 1024,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "0bc1eeef6afa0f4a71c5",
+        "contenthash": "ab8dd6005496b0fd87c0",
         "javascriptModule": false,
         "minimized": true
       },
@@ -463,14 +463,14 @@
     },
     {
       "type": "asset",
-      "name": "820-b1140d2a4842c59e7b74.js",
-      "size": 859,
+      "name": "713-addd198629c3b014dcac.js",
+      "size": 860,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "b1140d2a4842c59e7b74",
+        "contenthash": "addd198629c3b014dcac",
         "javascriptModule": false,
         "minimized": true
       },
@@ -479,20 +479,20 @@
       "auxiliaryChunkNames": [],
       "auxiliaryChunkIdHints": [],
       "chunks": [
-        820
+        713
       ],
       "auxiliaryChunks": []
     },
     {
       "type": "asset",
-      "name": "629-3df89fee9096dcaf0330.js",
+      "name": "920-ab9cfa218dfc2439c26a.js",
       "size": 838,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "3df89fee9096dcaf0330",
+        "contenthash": "ab9cfa218dfc2439c26a",
         "javascriptModule": false,
         "minimized": true
       },
@@ -501,20 +501,20 @@
       "auxiliaryChunkNames": [],
       "auxiliaryChunkIdHints": [],
       "chunks": [
-        629
+        920
       ],
       "auxiliaryChunks": []
     },
     {
       "type": "asset",
-      "name": "1-508a2b430dd01738ca57.js",
-      "size": 829,
+      "name": "350-fd39b9441ec60a48b741.js",
+      "size": 833,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "508a2b430dd01738ca57",
+        "contenthash": "fd39b9441ec60a48b741",
         "javascriptModule": false,
         "minimized": true
       },
@@ -523,20 +523,20 @@
       "auxiliaryChunkNames": [],
       "auxiliaryChunkIdHints": [],
       "chunks": [
-        1
+        350
       ],
       "auxiliaryChunks": []
     },
     {
       "type": "asset",
-      "name": "348-2f4b4f7f4831a980f64d.js",
+      "name": "335-ae1ec00e68fb88d74bbe.js",
       "size": 737,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "2f4b4f7f4831a980f64d",
+        "contenthash": "ae1ec00e68fb88d74bbe",
         "javascriptModule": false,
         "minimized": true
       },
@@ -545,20 +545,20 @@
       "auxiliaryChunkNames": [],
       "auxiliaryChunkIdHints": [],
       "chunks": [
-        348
+        335
       ],
       "auxiliaryChunks": []
     },
     {
       "type": "asset",
-      "name": "639-50274ac72a0882c99fbf.js",
+      "name": "970-9b38c746f3317171abc2.js",
       "size": 705,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "50274ac72a0882c99fbf",
+        "contenthash": "9b38c746f3317171abc2",
         "javascriptModule": false,
         "minimized": true
       },
@@ -567,20 +567,20 @@
       "auxiliaryChunkNames": [],
       "auxiliaryChunkIdHints": [],
       "chunks": [
-        639
+        970
       ],
       "auxiliaryChunks": []
     },
     {
       "type": "asset",
-      "name": "pages-About-1c5b98639af6904a61ec.js",
+      "name": "pages-About-c27f827f7c63ca966c21.js",
       "size": 435,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "1c5b98639af6904a61ec",
+        "contenthash": "c27f827f7c63ca966c21",
         "javascriptModule": false,
         "minimized": true
       },
@@ -597,14 +597,14 @@
     },
     {
       "type": "asset",
-      "name": "pages-404-872ef09105da200bb86b.js",
+      "name": "pages-404-909d91261f779fbadb82.js",
       "size": 426,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "872ef09105da200bb86b",
+        "contenthash": "909d91261f779fbadb82",
         "javascriptModule": false,
         "minimized": true
       },
@@ -645,7 +645,7 @@
       ],
       "assets": [
         {
-          "name": "common-Layout-6a4fcd3b1a3f734cca01.js"
+          "name": "common-Layout-1bb8cbfa47bae37d2bb6.js"
         }
       ],
       "filteredAssets": 0,
@@ -659,8 +659,8 @@
       "name": "pages-",
       "chunks": [
         680,
-        868,
-        319,
+        323,
+        438,
         746
       ],
       "assets": [
@@ -668,13 +668,13 @@
           "name": "680-f3fce4e21374df450813.js"
         },
         {
-          "name": "868-dd83f2168df812ef8e4e.js"
+          "name": "323-1830821ec3a395561b8c.js"
         },
         {
-          "name": "319-723fcbec8cf36fbebe97.js"
+          "name": "438-5b7f7b64dd9bf136f17f.js"
         },
         {
-          "name": "pages--01c2a80b2338184e874d.js"
+          "name": "pages--08fc4a2edc16eb30a18f.js"
         }
       ],
       "filteredAssets": 0,
@@ -691,7 +691,7 @@
       ],
       "assets": [
         {
-          "name": "pages-404-872ef09105da200bb86b.js"
+          "name": "pages-404-909d91261f779fbadb82.js"
         }
       ],
       "filteredAssets": 0,
@@ -708,7 +708,7 @@
       ],
       "assets": [
         {
-          "name": "pages-404-872ef09105da200bb86b.js"
+          "name": "pages-404-909d91261f779fbadb82.js"
         }
       ],
       "filteredAssets": 0,
@@ -725,7 +725,7 @@
       ],
       "assets": [
         {
-          "name": "pages-About-1c5b98639af6904a61ec.js"
+          "name": "pages-About-c27f827f7c63ca966c21.js"
         }
       ],
       "filteredAssets": 0,
@@ -742,7 +742,7 @@
       ],
       "assets": [
         {
-          "name": "pages-About-1c5b98639af6904a61ec.js"
+          "name": "pages-About-c27f827f7c63ca966c21.js"
         }
       ],
       "filteredAssets": 0,
@@ -756,7 +756,7 @@
       "name": "pages-Blog",
       "chunks": [
         680,
-        868,
+        323,
         186
       ],
       "assets": [
@@ -764,10 +764,10 @@
           "name": "680-f3fce4e21374df450813.js"
         },
         {
-          "name": "868-dd83f2168df812ef8e4e.js"
+          "name": "323-1830821ec3a395561b8c.js"
         },
         {
-          "name": "pages-Blog-3845f936713ed16b2902.js"
+          "name": "pages-Blog-148d9739a4000bca8309.js"
         }
       ],
       "filteredAssets": 0,
@@ -781,7 +781,7 @@
       "name": "pages-Blog-tsx",
       "chunks": [
         680,
-        868,
+        323,
         186
       ],
       "assets": [
@@ -789,10 +789,10 @@
           "name": "680-f3fce4e21374df450813.js"
         },
         {
-          "name": "868-dd83f2168df812ef8e4e.js"
+          "name": "323-1830821ec3a395561b8c.js"
         },
         {
-          "name": "pages-Blog-3845f936713ed16b2902.js"
+          "name": "pages-Blog-148d9739a4000bca8309.js"
         }
       ],
       "filteredAssets": 0,
@@ -809,7 +809,7 @@
       ],
       "assets": [
         {
-          "name": "pages-Excalidraw-0bc1eeef6afa0f4a71c5.js"
+          "name": "pages-Excalidraw-ab8dd6005496b0fd87c0.js"
         }
       ],
       "filteredAssets": 0,
@@ -826,7 +826,7 @@
       ],
       "assets": [
         {
-          "name": "pages-Excalidraw-0bc1eeef6afa0f4a71c5.js"
+          "name": "pages-Excalidraw-ab8dd6005496b0fd87c0.js"
         }
       ],
       "filteredAssets": 0,
@@ -840,8 +840,8 @@
       "name": "pages-index",
       "chunks": [
         680,
-        868,
-        319,
+        323,
+        438,
         746
       ],
       "assets": [
@@ -849,13 +849,13 @@
           "name": "680-f3fce4e21374df450813.js"
         },
         {
-          "name": "868-dd83f2168df812ef8e4e.js"
+          "name": "323-1830821ec3a395561b8c.js"
         },
         {
-          "name": "319-723fcbec8cf36fbebe97.js"
+          "name": "438-5b7f7b64dd9bf136f17f.js"
         },
         {
-          "name": "pages--01c2a80b2338184e874d.js"
+          "name": "pages--08fc4a2edc16eb30a18f.js"
         }
       ],
       "filteredAssets": 0,
@@ -869,8 +869,8 @@
       "name": "pages-index-tsx",
       "chunks": [
         680,
-        868,
-        319,
+        323,
+        438,
         746
       ],
       "assets": [
@@ -878,13 +878,13 @@
           "name": "680-f3fce4e21374df450813.js"
         },
         {
-          "name": "868-dd83f2168df812ef8e4e.js"
+          "name": "323-1830821ec3a395561b8c.js"
         },
         {
-          "name": "319-723fcbec8cf36fbebe97.js"
+          "name": "438-5b7f7b64dd9bf136f17f.js"
         },
         {
-          "name": "pages--01c2a80b2338184e874d.js"
+          "name": "pages--08fc4a2edc16eb30a18f.js"
         }
       ],
       "filteredAssets": 0,
@@ -906,103 +906,103 @@
     {
       "id": 659,
       "files": [
-        "common-Layout-6a4fcd3b1a3f734cca01.js"
+        "common-Layout-1bb8cbfa47bae37d2bb6.js"
       ]
     },
     {
       "id": 746,
       "files": [
-        "pages--01c2a80b2338184e874d.js"
+        "pages--08fc4a2edc16eb30a18f.js"
       ]
     },
     {
       "id": 934,
       "files": [
-        "pages-404-872ef09105da200bb86b.js"
+        "pages-404-909d91261f779fbadb82.js"
       ]
     },
     {
       "id": 669,
       "files": [
-        "pages-About-1c5b98639af6904a61ec.js"
+        "pages-About-c27f827f7c63ca966c21.js"
       ]
     },
     {
       "id": 186,
       "files": [
-        "pages-Blog-3845f936713ed16b2902.js"
+        "pages-Blog-148d9739a4000bca8309.js"
       ]
     },
     {
       "id": 794,
       "files": [
-        "pages-Excalidraw-0bc1eeef6afa0f4a71c5.js"
+        "pages-Excalidraw-ab8dd6005496b0fd87c0.js"
       ]
     },
     {
-      "id": 629,
+      "id": 920,
       "files": [
-        "629-3df89fee9096dcaf0330.js"
+        "920-ab9cfa218dfc2439c26a.js"
       ]
     },
     {
-      "id": 641,
+      "id": 484,
       "files": [
-        "641-107477b333ea47bcf9ca.js"
+        "484-09aa54a27a8d7f7b1eda.js"
       ]
     },
     {
-      "id": 931,
+      "id": 566,
       "files": [
-        "931-51100db9ff3e524399b0.js"
+        "566-d478b1e8ebcda2d97130.js"
       ]
     },
     {
-      "id": 639,
+      "id": 970,
       "files": [
-        "639-50274ac72a0882c99fbf.js"
+        "970-9b38c746f3317171abc2.js"
       ]
     },
     {
-      "id": 923,
+      "id": 790,
       "files": [
-        "923-c3bf0aaa11f4f24c75ed.js"
+        "790-e037db04914bd82a5b94.js"
       ]
     },
     {
-      "id": 820,
+      "id": 713,
       "files": [
-        "820-b1140d2a4842c59e7b74.js"
+        "713-addd198629c3b014dcac.js"
       ]
     },
     {
-      "id": 62,
+      "id": 101,
       "files": [
-        "62-9e93fabbd0bd792a1116.js"
+        "101-77a8790bb5d1fa2d8f8b.js"
       ]
     },
     {
-      "id": 962,
+      "id": 847,
       "files": [
-        "962-524e84b6e3223db9ca42.js"
+        "847-7811ae8a5bc9c4524ea7.js"
       ]
     },
     {
-      "id": 1,
+      "id": 350,
       "files": [
-        "1-508a2b430dd01738ca57.js"
+        "350-fd39b9441ec60a48b741.js"
       ]
     },
     {
-      "id": 348,
+      "id": 335,
       "files": [
-        "348-2f4b4f7f4831a980f64d.js"
+        "335-ae1ec00e68fb88d74bbe.js"
       ]
     },
     {
-      "id": 181,
+      "id": 958,
       "files": [
-        "181-380b80f46628e04c1144.js"
+        "958-2170aae46405e2589ec8.js"
       ]
     },
     {
@@ -1030,15 +1030,15 @@
       ]
     },
     {
-      "id": 868,
+      "id": 323,
       "files": [
-        "868-dd83f2168df812ef8e4e.js"
+        "323-1830821ec3a395561b8c.js"
       ]
     },
     {
-      "id": 319,
+      "id": 438,
       "files": [
-        "319-723fcbec8cf36fbebe97.js"
+        "438-5b7f7b64dd9bf136f17f.js"
       ]
     }
   ]

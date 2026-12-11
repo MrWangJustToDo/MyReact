@@ -1,106 +1,52 @@
-import { createManifestModuleLoader } from "@my-react/react-server/client";
-import { createFlightServer } from "@my-react/react-server/server";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { createElement, type MyReactElementNode } from "@my-react/react";
+// eslint-disable-next-line import/no-unresolved
+import { createFlightServer, getClientEntryUrl, getCss, moduleLoader } from "virtual:my-react-rsc/ssr";
 
-import type { ClientManifest, ModuleLoader } from "@my-react/react-server/client";
+import { Document } from "./document";
 
-function loadProdSsrManifest(): ClientManifest | null {
+function emptyDocumentStream(): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  const css = getCss()
+    .map((href) => `<link rel="stylesheet" href="${href}">`)
+    .join("");
+  const clientEntry = getClientEntryUrl();
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MyReact RSC</title>
+${css}
+</head>
+<body>
+<div id="root"></div>
+<script>self.__NO_HYDRATE=1</script>
+${clientEntry ? `<script type="module" src="${clientEntry}"></script>` : ""}
+</body>
+</html>`;
+
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(html));
+      controller.close();
+    },
+  });
+}
+
+export async function renderHTML(rscStream: ReadableStream<Uint8Array>) {
   try {
-    const manifestPath = path.join(path.dirname(fileURLToPath(import.meta.url)), "ssr-client-manifest.json");
-    const raw = JSON.parse(readFileSync(manifestPath, "utf-8")) as Record<
-      string,
-      { id: string; name: string; chunks?: string[]; ssrModule?: string; sourceId?: string }
-    >;
+    const server = await createFlightServer({
+      moduleLoader,
+      selectRoot: (payload) => (payload && typeof payload === "object" && "root" in payload ? (payload as { root: unknown }).root : payload),
+      wrapRoot: (children) => createElement(Document, { noHydrate: false }, children as MyReactElementNode),
+    });
 
-    const manifest: ClientManifest = {};
-    for (const [key, entry] of Object.entries(raw)) {
-      const chunk = entry.ssrModule ?? entry.id;
-      manifest[key] = {
-        id: chunk.startsWith(".") || chunk.startsWith("/") ? chunk : `./${chunk}`,
-        name: entry.name,
-        chunks: entry.chunks,
-        ssrModule: entry.ssrModule,
-        sourceId: entry.sourceId,
-      };
-    }
-    return manifest;
-  } catch {
-    return null;
+    const htmlStream = await server.renderToStream(rscStream);
+
+    return { htmlStream, status: 200 };
+  } catch (error) {
+    console.error("[@my-react/rsc-example] SSR failed, falling back to client rendering:", error);
+    return { htmlStream: emptyDocumentStream(), status: 500 };
   }
-}
-
-function createDevModuleLoader(options?: { loadModule?: (id: string) => Promise<unknown> }): ModuleLoader {
-  const loadedModules = new Map<string, unknown>();
-
-  const resolveModule = async (id: string) => {
-    if (options?.loadModule) {
-      return options.loadModule(id);
-    }
-
-    const globalLoader = (globalThis as unknown as { __MY_REACT_RSC_SSR_LOAD_MODULE__?: (id: string) => Promise<unknown> }).__MY_REACT_RSC_SSR_LOAD_MODULE__;
-    if (typeof globalLoader === "function") {
-      return globalLoader(id);
-    }
-
-    return import(/* @vite-ignore */ id);
-  };
-
-  return {
-    async preloadModule(metadata: { id: string }) {
-      if (loadedModules.has(metadata.id)) return;
-      const mod = await resolveModule(metadata.id);
-      loadedModules.set(metadata.id, mod as Record<string, unknown>);
-    },
-    async requireModule(metadata: { id: string; name: string }) {
-      if (loadedModules.has(metadata.id)) {
-        return loadedModules.get(metadata.id);
-      }
-      const mod = await resolveModule(metadata.id);
-      loadedModules.set(metadata.id, mod as Record<string, unknown>);
-      return mod;
-    },
-  };
-}
-
-export async function renderHTML(
-  rscStream: ReadableStream<Uint8Array>,
-  options?: {
-    loadModule?: (id: string) => Promise<unknown>;
-  }
-) {
-  const hasDevLoader =
-    typeof options?.loadModule === "function" ||
-    typeof (globalThis as unknown as { __MY_REACT_RSC_SSR_LOAD_MODULE__?: unknown }).__MY_REACT_RSC_SSR_LOAD_MODULE__ === "function";
-
-  let moduleLoader: ModuleLoader;
-  if (hasDevLoader) {
-    moduleLoader = createDevModuleLoader(options);
-  } else {
-    const manifest = loadProdSsrManifest();
-
-    if (!manifest && import.meta.env.PROD) {
-      throw new Error("[@my-react/rsc-example] Missing dist/ssr/ssr-client-manifest.json; cannot resolve client references in production");
-    }
-
-    moduleLoader = manifest
-      ? createManifestModuleLoader(manifest, {
-          allowDynamicImport: false,
-          mode: "ssr",
-          // Relative chunk ids must resolve from this SSR entry, not from @my-react/react-server
-          loadModule: async (id) => {
-            if (id.startsWith("./") || id.startsWith("../")) {
-              return import(/* @vite-ignore */ new URL(id, import.meta.url).href);
-            }
-            return import(/* @vite-ignore */ id);
-          },
-        })
-      : createDevModuleLoader(options);
-  }
-
-  const server = await createFlightServer({ moduleLoader });
-  const htmlStream = await server.renderToStream(rscStream);
-
-  return { htmlStream };
 }

@@ -70,7 +70,6 @@ export default defineConfig({
             client: "./src/framework/entry.browser.tsx",
           },
       rscEndpoint: "/__rsc",
-      actionEndpoint: "/__rsc_action",
     }),
   ],
   server: {

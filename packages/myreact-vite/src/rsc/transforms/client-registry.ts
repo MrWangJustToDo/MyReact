@@ -13,8 +13,6 @@ export interface ClientReferenceInfo {
   renderedExports?: string[];
   /** Server chunk that imports this client reference */
   serverChunk?: string;
-  /** Chunk ID for grouping client references */
-  groupChunkId?: string;
 }
 
 /**
@@ -60,16 +58,6 @@ export class ClientModuleRegistry {
     const info = this.modules.get(moduleId);
     if (info) {
       info.serverChunk = chunkName;
-    }
-  }
-
-  /**
-   * Set the group chunk ID for client reference grouping
-   */
-  setGroupChunkId(moduleId: string, groupChunkId: string): void {
-    const info = this.modules.get(moduleId);
-    if (info) {
-      info.groupChunkId = groupChunkId;
     }
   }
 

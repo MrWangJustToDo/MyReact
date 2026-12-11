@@ -139,3 +139,12 @@
 - [x] 19.4 Add example server action with form
 - [x] 19.5 Configure Vite with RSC plugin
 - [x] 19.6 Add `dev:rsc` script to root package.json
+
+## 20. 2026-12 Refactor（framework extraction）
+
+- [x] 20.1 动态 `virtual:my-react-rsc/client-references` map（`moduleId -> () => import()`），删除 manifest/chunk/`preserveEntrySignatures` workaround
+- [x] 20.2 单 `/__rsc` 端点：`RscPayload { root, returnValue }`；action 失败 `500 + text/x-component + returnValue.ok=false`；删除 `/__rsc_action`
+- [x] 20.3 整文档 SSR：server-side `Document` + `#root` + Document 内 client entry script + `rsc-html-stream`；删除 `index.html`/`html-shell.ts`/自写 `html-stream.ts`/bootstrap 注入
+- [x] 20.4 No-SSR：空 `Document` + Flight payload + `createRoot(#root)`；SSR 失败回退 `__NO_HYDRATE` + 500
+- [x] 20.5 CSS：全局 `index.css` + client check `viteMetadata.importedCss` → Document `<link>`；不做 per-component `loadCss`
+- [ ] 20.6 浏览器侧 hydration / client ref / action error boundary / HMR 手工回归（环境无 Playwright）

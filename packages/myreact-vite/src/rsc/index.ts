@@ -44,13 +44,12 @@ export {
   createTransformPlugin,
   createDevServerPlugin,
   createConditionsPlugin,
-  createBootstrapPlugin,
   createValidateImportsPlugin,
   importFromEnvironment,
   resolveSameOriginPageUrl,
   injectRSCPayloadIntoHTML,
 } from "./plugins";
-export type { TransformPluginContext, DevServerPluginOptions, BootstrapPluginOptions } from "./plugins";
+export type { TransformPluginContext, DevServerPluginOptions } from "./plugins";
 
 // Transform functions (high-level APIs for transforming modules)
 export { transformClientModule, transformClientModuleSync } from "./client-transform";

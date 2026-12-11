@@ -98,27 +98,27 @@ rsc env:  SC tree ──renderToReadableStream──► Flight
 | Temporary reference set                               |          ✅           |                    ❌ / ◐                     | 官方 `createTemporaryReferenceSet`；闭包加密相关；P1 |
 | `prerender`（static.edge）                            |          ✅           |                      ❌                       | SSG/PPR 基础；P1                                     |
 | `onClientReference`（Vite 扩展）                      |          ✅           |                      ❌                       | CSS/JS dep 收集钩子；P2                              |
-| `setServerCallback`（browser）                        |          ✅           |              ◐ 自建 `callServer`              | API 形状不同                                         |
+| `setServerCallback`（browser）                        |          ✅           |          ✅ 自建 `setServerCallback`          | 语义为 action payload observer，非官方同名细节       |
 | Vendored / 可替换 `react-server-dom`                  |          ✅           |                       —                       | MyReact 锁定 `@lazarv/rsc` experimental              |
 
 ### 3.3 Vite 插件体验 / Dev & Build
 
-| 能力                                   |  Official   |                       MyReact                        | 备注 / 追踪                |
-| -------------------------------------- | :---------: | :--------------------------------------------------: | -------------------------- | ------- | --- |
-| `rsc({ entries })` 统一插件            |     ✅      |            ✅ `@my-react/react-vite/rsc`             | README 已同步该 API        |
-| 默认 serverHandler 中间件              |     ✅      |     ◐ 自建 `/__rsc` + `/__rsc_action` + HTML SSR     | 路径可配；行为更「示例级」 |
-| HTML + Flight 注入                     |     ✅      |           ✅ `rsc-html-stream` + bootstrap           |                            |
-| SC / CC HMR                            |     ✅      |      ✅ Phase 1 SC（`rsc:update`）+ CC Refresh       | Phase 2 边界级未做         |
-| `loadModuleDevProxy`（跨 runtime RPC） |     ✅      |                          ❌                          | Cloudflare 等；P2          |
-| `defineEncryptionKey`                  |     ✅      |                          ❌                          | P1（与闭包绑定安全相关）   |
-| `rscCssTransform` / `loadCss()`        |     ✅      |                          ❌                          | P1                         |
-| Production 纯 Node 跑 dist             | ✅ 生态成熟 | ✅ `handler(Request)` + `server.mjs` import dist/rsc |                            |
-| Multi-env 产物目录                     |     ✅      |                     ✅ `dist/rsc                     | ssr                        | client` |     |
-| 浏览器内跑 RSC（browser-mode）         |     ✅      |                          ❌                          | P3                         |
-| no-ssr（仅 Flight + client）           |     ✅      |                          ❌                          | P2                         |
-| SSG / PPR 示例级能力                   |     ✅      |                          ❌                          | P2                         |
-| React Router RSC 集成                  | ✅ example  |                          ❌                          | P3                         |
-| E2E（Playwright）矩阵                  |     ✅      |                          ❌                          | P0 质量保障                |
+| 能力                                   |  Official   |                       MyReact                        | 备注 / 追踪                      |
+| -------------------------------------- | :---------: | :--------------------------------------------------: | -------------------------------- | ------- | --- |
+| `rsc({ entries })` 统一插件            |     ✅      |            ✅ `@my-react/react-vite/rsc`             | README 已同步该 API              |
+| 默认 serverHandler 中间件              |     ✅      |             ◐ 自建单 `/__rsc` + HTML SSR             | 路径可配；行为更「示例级」       |
+| HTML + Flight 注入                     |     ✅      |    ✅ `rsc-html-stream` + server-side `Document`     | 客户端入口 script 在 Document 内 |
+| SC / CC HMR                            |     ✅      |      ✅ Phase 1 SC（`rsc:update`）+ CC Refresh       | Phase 2 边界级未做               |
+| `loadModuleDevProxy`（跨 runtime RPC） |     ✅      |                          ❌                          | Cloudflare 等；P2                |
+| `defineEncryptionKey`                  |     ✅      |                          ❌                          | P1（与闭包绑定安全相关）         |
+| `rscCssTransform` / `loadCss()`        |     ✅      |                          ❌                          | P1                               |
+| Production 纯 Node 跑 dist             | ✅ 生态成熟 | ✅ `handler(Request)` + `server.mjs` import dist/rsc |                                  |
+| Multi-env 产物目录                     |     ✅      |                     ✅ `dist/rsc                     | ssr                              | client` |     |
+| 浏览器内跑 RSC（browser-mode）         |     ✅      |                          ❌                          | P3                               |
+| no-ssr（仅 Flight + client）           |     ✅      |          ✅ `RSC_SSR=0`：Document + Flight           | createRoot(#root)                |
+| SSG / PPR 示例级能力                   |     ✅      |                          ❌                          | P2                               |
+| React Router RSC 集成                  | ✅ example  |                          ❌                          | P3                               |
+| E2E（Playwright）矩阵                  |     ✅      |                          ❌                          | P0 质量保障                      |
 
 ### 3.4 框架层（官方不做 / MyReact 自有）
 
@@ -137,7 +137,7 @@ rsc env:  SC tree ──renderToReadableStream──► Flight
 1. **三环境 Vite 流水线**：scan → RSC build → client build → SSR build（`packages/myreact-vite/src/rsc/`）。
 2. **指令变换**：`"use client"` / `"use server"`（含内联 hoist）。
 3. **Flight 往返**：`@my-react/react-server` 封装 encode/decode、client hydrate、server action HTTP。
-4. **Dev 体验骨架**：HTML SSR middleware、`/__rsc`、`/__rsc_action`、bootstrap 注入。
+4. **Dev 体验骨架**：单 `/__rsc`（页面 + action + Flight）、server-side `Document`、`rsc-html-stream` 注入。
 5. **端到端示例**：`ui/rsc-example`（async SC、client widgets、server actions、客户端再拉 Flight）。
 6. **OpenSpec 设计基线**：`openspec/changes/implement-rsc/*`。
 
@@ -161,22 +161,22 @@ rsc env:  SC tree ──renderToReadableStream──► Flight
 
 ### P1 — 与官方 bundler 原语对齐
 
-| ID   | 差距                                                    | 说明                                          |
-| ---- | ------------------------------------------------------- | --------------------------------------------- |
-| P1-1 | `server-only` / `client-only` validateImports           | **done**（A14）                               |
-| P1-2 | Temporary references + **action 闭包加密**              | 安全与完整 server function 语义               |
-| P1-3 | `prerender` / static RSC                                | SSG 入口                                      |
-| P1-4 | RSC CSS 自动注入（`loadCss` / rscCssTransform）         | SC 样式正确性                                 |
-| P1-5 | `decodeFormState` / form progressive enhancement 全路径 |                                               |
-| P1-6 | 生产态「不依赖 Vite middleware」的 runner               | **done**（A15：handler + 纯 Node server.mjs） |
-| P1-7 | CJS / transitive client-in-server 用例矩阵              | 对齐 `examples/basic/test-dep`                |
+| ID   | 差距                                                    | 说明                                                    |
+| ---- | ------------------------------------------------------- | ------------------------------------------------------- |
+| P1-1 | `server-only` / `client-only` validateImports           | **done**（A14）                                         |
+| P1-2 | Temporary references + **action 闭包加密**              | 安全与完整 server function 语义                         |
+| P1-3 | `prerender` / static RSC                                | SSG 入口                                                |
+| P1-4 | RSC CSS 自动注入（`loadCss` / rscCssTransform）         | 已做全局 + client-ref CSS；per-component `loadCss` 未做 |
+| P1-5 | `decodeFormState` / form progressive enhancement 全路径 | MyReact `useActionState` 仍是 placeholder；本阶段不交付 |
+| P1-6 | 生产态「不依赖 Vite middleware」的 runner               | **done**（A15：handler + 纯 Node server.mjs）           |
+| P1-7 | CJS / transitive client-in-server 用例矩阵              | 对齐 `examples/basic/test-dep`                          |
 
 ### P2 — 进阶场景
 
 | ID   | 差距                                            |
-| ---- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| ---- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | P2-1 | `"use cache"` / cache callable transforms       |
-| P2-2 | no-ssr / client-first                           | **partial**：`ui/rsc-example` 设 `RSC_SSR=0`（或 `pnpm dev:no-ssr` / `build:no-ssr`）走 shell+Flight、无 `ssr` env；client-first 仍未做 |
+| P2-2 | no-ssr / client-first                           | **done（No-SSR RSC）**：`RSC_SSR=0` 走空 Document + Flight + `createRoot(#root)`；纯静态 client-first 仍未做 |
 | P2-3 | PPR / SSG 示例                                  |
 | P2-4 | `loadModuleDevProxy`、自定义 environment runner |
 | P2-5 | `onClientReference` 扩展                        |
@@ -199,7 +199,7 @@ rsc env:  SC tree ──renderToReadableStream──► Flight
 |              | Official                                  | MyReact                                                                                     |
 | ------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------- |
 | 协议实现     | Meta `react-server-dom-*`                 | `@lazarv/rsc`（experimental pin）                                                           |
-| 模块加载约定 | webpack-style manifest + Vite 生成 loader | 自建 `module-loader` / manifest helpers                                                     |
+| 模块加载约定 | webpack-style manifest + Vite 生成 loader | `virtual:my-react-rsc/client-references` 动态 map + `createClientReferencesModuleLoader`    |
 | 树归一化     | React 内部                                | `normalize-rsc.ts`（`$L…`、lazarv lazy→MyReact lazy、Promise）；裸 `$L\d+` Suspense pending |
 
 **风险**：任何 React canary Flight 变更，官方插件跟 `react-server-dom`；MyReact 跟 `@lazarv/rsc` 节奏，可能出现 **payload 不完全互通**。
@@ -209,7 +209,20 @@ rsc env:  SC tree ──renderToReadableStream──► Flight
 - **官方**：尽量只做 bundler 原语 + 薄 runtime re-export；框架（Router / cache / PPR）用 examples 演示。
 - **MyReact**：插件 + `@my-react/react-server` + DOM SSR **绑在一起**，更「开箱示例」，但扩展面（加密、CSS、HMR、多 runtime）尚未铺到官方深度。
 
-### 6.3 Reconciler
+### 6.3 MyReact runtime differences（本轮定稿）
+
+- **`use`/Suspense 流等待**：`use` pending 时 throw promise → `processPromise` 注册 `asyncLoadList` → `mountAsync` drain → `renderToReadableStream` 在 `onAllReady` 才 close。SSR 侧 `SsrRoot + use(payloadPromise) + 外层 Suspense` 是 runtime 内部保证。见 `packages/myreact-reconciler/src/processPromise/feature.ts`、`runtimeMount/feature.ts`、`packages/myreact-dom/src/server/mount/renderToReadableStream.ts`。
+- **浏览器侧不能先 `hydrateRoot` 再等 promise**：客户端若把未解析的 Flight promise 丢给 `use()` 再 `hydrateRoot`，首个渲染就进入 pending，服务端 HTML 被 Suspense fallback 替掉，随后再恢复（可见的 Loading 闪烁）。客户端要先 `await` payload 再挂载。
+- **客户端要把 client reference 全部预加载**：`normalize-rsc` 把 Flight client reference 转成 MyReact `lazy()`；`processLazy` 在 `_loaded` 为 false 时会 suspend 并替换已挂载子树。所以 `wrapPromiseWithState` 在 normalize 后调用 `preloadLaziesInTree`，让 payload promise 解析时所有 lazy 已 `_loaded`（对齐 React Flight 在 payload promise 内等待模块解析的语义）。探针实测：修复前 `_loaded=[false,false]`，修复后 `_loaded=[true,true]`。
+- **没有 React 式的前置 shell chunk**：延迟探针实测 `renderToReadableStream` 在 async payload resolve 后才 resolve，期间没有 fallback chunk；`onShellReady` 由 `reconcileCommit` 在 `mountAsync` drain 后调用（`server-stream-dispatch.ts:298-303`）。因此当前链路的「shell」只发生在异步数据完成之后，不能把 `onShellReady` 当作 early shell。
+- **容器是 Element**：`RenderContainer = Element`（`packages/myreact-dom/src/client/mount/render.ts:11`），不能 `createRoot(document)`/`hydrateRoot(document)`。整文档由 server-side `Document` 渲染，客户端固定 `#root`。
+- **bootstrap script 位置**：`bootstrapScriptContent`/`bootstrapModules`/`bootstrapScripts` 在 MyReact 里于 `mountLoop` 之后 push（`server-stream-dispatch.ts:292-303`），整文档时会落到 `</html>` 之后；因此 client entry 与 `__NO_HYDRATE` 放在 `Document` 的 `</body>` 前。
+- **`createFromFetch` 非 2xx**：单项点 action 失败返回 `500 + text/x-component + returnValue.ok=false`；`createFromFetch` 按 content-type 解码 Flight，JSON 错误单独解析，不能对 `!ok` 直接 throw。
+- **formState/useActionState 未实现**：`useActionState` 是 placeholder（`packages/myreact/src/compat.ts:8-16`），`hydrateRoot` Options 无 `formState`（`create-root.ts:11-14`）；Phase 2 只交付 `returnValue`，不声称渐进增强。
+- **`rsc-html-stream` trailer**：其 injector 只在单个 chunk 以 `</body></html>` 结尾时剥离；MyReact 的 chunk 边界不保证，需要先剥尾部 trailer，让 injector 在 Flight scripts 后补回。
+- **Dev HTML injection**：整文档 SSR 不经过 Vite 的 `index.html` 管线，dev-server 中间件必须对 `text/html` 响应调用 `server.transformIndexHtml(...)`，否则 `@vitejs/plugin-react` 找不到 Fast Refresh preamble、`/@vite/client` 也不会注入。`dev`/`dev:no-ssr` 脚本显式设置 `NODE_ENV=development`。
+
+### 6.4 Reconciler
 
 - MyReact 早期 openspec 规划 `__serverComponent__` 进 client reconciler；实际采用 **Flight 旁路**（task 11.x deferred）。这与官方一致（SC 不在浏览器 reconciler 执行），但共享包里的 fiber bit 目前基本闲置。
 

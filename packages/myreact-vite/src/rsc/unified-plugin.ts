@@ -8,7 +8,6 @@ import {
   createTransformPlugin,
   createDevServerPlugin,
   createConditionsPlugin,
-  createBootstrapPlugin,
   createBuildPlugin,
   createScanPlugin,
   createVirtualModulesPlugin,
@@ -53,12 +52,6 @@ export interface UnifiedRscPluginOptions {
    * @default '/__rsc'
    */
   rscEndpoint?: string;
-
-  /**
-   * Server action endpoint
-   * @default '/__rsc_action'
-   */
-  actionEndpoint?: string;
 
   /**
    * Whether to enable SSR environment
@@ -128,14 +121,12 @@ export interface UnifiedRscPluginOptions {
  */
 export function rsc(options: UnifiedRscPluginOptions = {}): Plugin[] {
   const rscEndpoint = options.rscEndpoint ?? "/__rsc";
-  const actionEndpoint = options.actionEndpoint ?? "/__rsc_action";
 
   // Create plugin manager for build orchestration
   const manager = options.manager ?? createRscPluginManager();
 
   // Store endpoints in manager for use by all plugins
   manager.rscEndpoint = rscEndpoint;
-  manager.actionEndpoint = actionEndpoint;
   manager.entries = {
     rsc: options.entries?.rsc,
     ssr: options.entries?.ssr,
@@ -195,7 +186,6 @@ export function rsc(options: UnifiedRscPluginOptions = {}): Plugin[] {
         include: options.include,
         exclude: options.exclude,
         rscEndpoint,
-        actionEndpoint,
       },
       context
     )
@@ -213,7 +203,6 @@ export function rsc(options: UnifiedRscPluginOptions = {}): Plugin[] {
   plugins.push(
     createDevServerPlugin({
       rscEndpoint,
-      actionEndpoint,
       serverHandler: options.serverHandler !== false,
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-ignore
@@ -223,14 +212,6 @@ export function rsc(options: UnifiedRscPluginOptions = {}): Plugin[] {
 
   // Conditions plugin for react-server
   plugins.push(createConditionsPlugin());
-
-  // Bootstrap plugin for client hydration
-  plugins.push(
-    createBootstrapPlugin({
-      rscEndpoint,
-      actionEndpoint,
-    })
-  );
 
   return plugins;
 }

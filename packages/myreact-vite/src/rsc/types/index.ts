@@ -32,12 +32,6 @@ export interface RscPluginOptions {
   rscEndpoint?: string;
 
   /**
-   * Custom server action endpoint path
-   * @default "/__rsc_action"
-   */
-  actionEndpoint?: string;
-
-  /**
    * Optional SSR wiring for dev server
    */
   ssr?: {
@@ -45,8 +39,6 @@ export interface RscPluginOptions {
     entryRsc: string;
     /** entry module that renders HTML from Flight stream */
     entrySsr: string;
-    /** override HTML template path, defaults to /index.html */
-    indexHtmlPath?: string;
   };
 }
 
@@ -109,7 +101,6 @@ export interface RscPluginContext {
   clientModules: Set<string>;
   serverModules: Set<string>;
   rscEndpoint: string;
-  actionEndpoint: string;
 }
 
 /**

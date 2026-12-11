@@ -7,11 +7,22 @@ import { normalizeRscValue } from "../shared/normalize-rsc";
 import { createManifestModuleLoader, createModuleLoader } from "./module-loader";
 
 import type { FlightChunkRegistry } from "../shared/flight-chunk-registry";
-import type { FlightClientOptions, ModuleLoader } from "../shared/types";
+import type { FlightClientOptions, ModuleLoader, RscPayload } from "../shared/types";
 import type { hydrateRoot } from "@my-react/react-dom/client";
 import type { ReactNode } from "react";
 
 const { cacheLazy } = __my_react_internal__;
+
+let serverActionCallback: ((payload: RscPayload) => void) | undefined;
+
+/**
+ * @public
+ * Register a callback for action payloads. The client entry uses this to replace
+ * the current tree with `payload.root` (including the action's `returnValue`).
+ */
+export function setServerCallback(callback: ((payload: RscPayload) => void) | undefined): void {
+  serverActionCallback = callback;
+}
 
 /**
  * @public
@@ -64,7 +75,7 @@ export interface FlightClient {
  * @example
  * ```typescript
  * const client = createFlightClient({
- *   actionEndpoint: "/__rsc_action",
+ *   rscEndpoint: "/__rsc",
  * });
  *
  * // Consume a Flight stream
@@ -78,7 +89,7 @@ export interface FlightClient {
 export async function createFlightClient(options: FlightClientOptions = {}): Promise<FlightClient> {
   const { hydrateRoot } = await import("@my-react/react-dom/client");
 
-  const { moduleLoader: customModuleLoader, clientManifest, actionEndpoint = "/__rsc_action", fetch: customFetch = globalThis.fetch } = options;
+  const { moduleLoader: customModuleLoader, clientManifest, rscEndpoint = "/__rsc", onServerAction, fetch: customFetch = globalThis.fetch } = options;
 
   // Use custom or default module loader
   const moduleLoader: ModuleLoader = customModuleLoader || (clientManifest ? createManifestModuleLoader(clientManifest) : createModuleLoader());
@@ -88,32 +99,56 @@ export async function createFlightClient(options: FlightClientOptions = {}): Pro
    */
   async function callServer(actionId: string, args: unknown[]): Promise<unknown> {
     const body = await encodeReply(args);
+    // Carry the current page URL so the single RSC endpoint can render the same
+    // page tree alongside the action result (single round trip).
+    const url =
+      typeof window !== "undefined" ? `${rscEndpoint}${rscEndpoint.includes("?") ? "&" : "?"}url=${encodeURIComponent(window.location.href)}` : rscEndpoint;
+    const headers: Record<string, string> = {
+      "React-Server-Action": encodeURIComponent(actionId),
+    };
 
-    const response = await customFetch(actionEndpoint, {
+    if (typeof body === "string") {
+      headers["Content-Type"] = "text/plain;charset=UTF-8";
+    }
+
+    const response = await customFetch(url, {
       method: "POST",
-      headers: {
-        "React-Server-Action": encodeURIComponent(actionId),
-        // Helps same-origin middleware; browsers also send Origin automatically
-        "X-My-React-RSC-Action": "1",
-        ...(typeof body === "string" ? { "Content-Type": "text/plain" } : {}),
-      },
+      headers,
       body,
       credentials: "same-origin",
     });
 
     const contentType = response.headers.get("Content-Type") || "";
 
-    // A failed action is encoded as a Flight error stream with status >= 400.
-    // Decoding it would resolve to an element that only throws during render,
-    // so `await action()` would appear successful. Reject the call instead,
-    // preserving the server digest exposed in the response headers.
-    if (!response.ok) {
-      throw await createServerActionError(response);
+    // A failed action is encoded as a Flight payload with status 500. Decode it
+    // (do NOT throw on !ok) so `returnValue.ok/digest/message` survive.
+    if (contentType.includes("text/x-component") && response.body) {
+      const payload = (await decodeFlightStream(response.body, moduleLoader, callServer)) as RscPayload;
+
+      (onServerAction ?? serverActionCallback)?.(payload);
+
+      const returnValue = payload?.returnValue;
+
+      if (returnValue && returnValue.ok === false) {
+        const error = new Error(returnValue.message || `[@my-react/react-server] Server action failed (${response.status} ${response.statusText})`) as Error & {
+          digest?: string;
+        };
+        error.name = "ServerActionError";
+        if (returnValue.digest) error.digest = returnValue.digest;
+        throw error;
+      }
+
+      return returnValue ? returnValue.data : payload;
     }
 
-    // Flight action results — same normalize path as createFromStream
-    if (contentType.includes("text/x-component") && response.body) {
-      return decodeFlightStream(response.body, moduleLoader, callServer);
+    // CSRF / missing-action rejects are JSON, not Flight.
+    if (contentType.includes("application/json")) {
+      const payload = (await response.json().catch(() => null)) as { error?: string; digest?: string } | null;
+      const error = new Error(payload?.error || `[@my-react/react-server] Server action failed (${response.status} ${response.statusText})`) as Error & {
+        digest?: string;
+      };
+      if (payload?.digest) error.digest = payload.digest;
+      throw error;
     }
 
     throw new Error(`[@my-react/react-server] Server action returned unexpected Content-Type: ${contentType || "(empty)"}`);
@@ -135,13 +170,28 @@ export async function createFlightClient(options: FlightClientOptions = {}): Pro
    */
   function createFromFetchInternal(responsePromise: Promise<Response>): Promise<unknown> {
     return Promise.resolve(responsePromise).then(async (response) => {
-      if (!response.ok) {
-        throw new Error(`[@my-react/react-server] Flight request failed (${response.status} ${response.statusText})`);
-      }
+      const contentType = response.headers.get("Content-Type") || "";
+
       if (!response.body) {
         throw new Error("[@my-react/react-server] Missing response body for Flight fetch");
       }
-      return decodeFlightStream(response.body, moduleLoader, callServer);
+
+      // Flight is self-describing: a 500 action response still carries a usable
+      // payload (`returnValue.ok === false`). Only non-Flight error responses throw.
+      if (response.ok || contentType.includes("text/x-component")) {
+        return decodeFlightStream(response.body, moduleLoader, callServer);
+      }
+
+      if (contentType.includes("application/json")) {
+        const payload = (await response.json().catch(() => null)) as { error?: string; digest?: string } | null;
+        const error = new Error(payload?.error || `[@my-react/react-server] Flight request failed (${response.status} ${response.statusText})`) as Error & {
+          digest?: string;
+        };
+        if (payload?.digest) error.digest = payload.digest;
+        throw error;
+      }
+
+      throw new Error(`[@my-react/react-server] Flight request failed (${response.status} ${response.statusText})`);
     });
   }
 
@@ -185,47 +235,6 @@ export async function createFlightClient(options: FlightClientOptions = {}): Pro
     createServerAction,
     encodeArgs,
   };
-}
-
-/**
- * Build an Error from a failed server-action response.
- *
- * `flightErrorResponse` exposes the digest/message as encoded headers; CSRF and
- * missing-action rejects use a JSON `{ error }` body instead.
- */
-async function createServerActionError(response: Response): Promise<Error & { digest?: string }> {
-  const contentType = response.headers.get("Content-Type") || "";
-  const headerDigest = decodeErrorHeader(response.headers.get("X-My-React-RSC-Error-Digest"));
-  const headerMessage = decodeErrorHeader(response.headers.get("X-My-React-RSC-Error-Message"));
-
-  let message = headerMessage;
-  let digest = headerDigest;
-
-  if (!message && contentType.includes("application/json")) {
-    const payload = (await response.json().catch(() => null)) as { error?: string; digest?: string } | null;
-    if (payload?.error) message = payload.error;
-    if (payload?.digest) digest = payload.digest;
-  }
-
-  const error = new Error(message || `[@my-react/react-server] Server action failed (${response.status} ${response.statusText})`) as Error & {
-    digest?: string;
-  };
-
-  error.name = "ServerActionError";
-
-  if (digest) error.digest = digest;
-
-  return error;
-}
-
-function decodeErrorHeader(value: string | null): string | undefined {
-  if (!value) return undefined;
-
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
 }
 
 type PromiseWithState<T> = Promise<T> & {

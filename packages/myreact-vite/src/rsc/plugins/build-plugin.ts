@@ -1,4 +1,3 @@
-/* eslint-disable max-lines */
 /**
  * @file RSC Build Plugin
  * Multi-environment configuration and build orchestration for production builds
@@ -8,10 +7,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { workspaceCommonjsInclude } from "../../warning";
-import { createBootstrapScript } from "../bootstrap-script";
 
 import type { RscPluginManager, AssetDeps } from "../manager";
-import type { Environment, Plugin, Rollup, UserConfig, ViteBuilder } from "vite";
+import type { Environment, Plugin, UserConfig, ViteBuilder } from "vite";
 
 export interface BuildPluginOptions {
   /** Entry points for each environment */
@@ -238,97 +236,14 @@ export function createBuildPlugin(manager: RscPluginManager, options: BuildPlugi
       apply: "build",
 
       generateBundle(_, bundle) {
-        const envName = this.environment?.name;
-
-        // Skip scan builds
         if (manager.isScanBuild) return;
-
-        if (envName === "rsc") {
-          // Track which RSC chunks import which client references
-          for (const [_chunkId, output] of Object.entries(bundle)) {
-            if (output.type !== "chunk") continue;
-
-            const chunk = output as { type: "chunk"; fileName: string; modules: Record<string, unknown> };
-
-            // Check each module in this chunk
-            for (const moduleId of Object.keys(chunk.modules)) {
-              // Normalize the module ID for comparison
-              const normalizedId = normalizeModuleId(moduleId, manager.config.root);
-
-              // Check if this module is a client reference
-              const meta = manager.clientReferenceMetaMap[normalizedId];
-              if (meta) {
-                meta.serverChunk = chunk.fileName;
-              }
-            }
-          }
-        }
-
-        if (envName === "client") {
-          // Track which client entry chunk owns which client reference. Prefer the
-          // entry facade: shared chunks contain the code but do not export the reference.
-          for (const [chunkId, output] of Object.entries(bundle)) {
-            if (output.type !== "chunk") continue;
-
-            const chunk = output as {
-              type: "chunk";
-              fileName: string;
-              modules: Record<string, unknown>;
-              isEntry?: boolean;
-              facadeModuleId?: string | null;
-            };
-
-            const facadeId = chunk.facadeModuleId ? normalizeModuleId(chunk.facadeModuleId, manager.config.root) : null;
-            const facadeMeta = facadeId ? manager.clientReferenceMetaMap[facadeId] : undefined;
-
-            if (chunk.isEntry && facadeMeta) {
-              facadeMeta.groupChunkId = chunkId;
-              continue;
-            }
-
-            for (const moduleId of Object.keys(chunk.modules)) {
-              const normalizedId = normalizeModuleId(moduleId, manager.config.root);
-
-              // Check if this module is a client reference
-              const meta = manager.clientReferenceMetaMap[normalizedId];
-              if (meta && !meta.groupChunkId) {
-                meta.groupChunkId = chunkId;
-              }
-            }
-          }
-
-          // Store a copy of bundle for manifest generation and HTML emission
-          // We need to copy because Rollup may modify the bundle after generateBundle
-          manager.bundles[envName] = { ...bundle };
-        }
-
-        if (envName === "ssr") {
-          // Store SSR bundle for manifest generation
+        const envName = this.environment?.name;
+        if (envName) {
           manager.bundles[envName] = { ...bundle };
         }
       },
     },
   ];
-}
-
-/**
- * Normalize module ID for comparison
- */
-function normalizeModuleId(moduleId: string, root: string): string {
-  // Remove query strings
-  let normalized = moduleId.split("?")[0];
-
-  // Convert absolute path to relative
-  if (normalized.startsWith(root)) {
-    normalized = "/" + path.relative(root, normalized).replace(/\\/g, "/");
-  }
-
-  // Handle paths starting with /src or similar
-  if (!normalized.startsWith("/") && !normalized.startsWith(".")) {
-    normalized = "/" + normalized;
-  }
-
-  return normalized;
 }
 
 /**
@@ -393,7 +308,14 @@ async function orchestrateBuild(builder: ViteBuilder, manager: RscPluginManager,
     // This ensures server actions are bundled and registerServerReference calls are executed
     injectServerActionEntries(rscEnv, manager, builder.config.root);
 
-    logStep("[3/5] Building RSC environment...");
+    manager.stabilize();
+
+    // Client first: the RSC/SSR virtual Document needs the app entry chunk URL
+    // and CSS list from `manager.bundles.client` at bundle time.
+    logStep("[3/5] Building client environment...");
+    await builder.build(clientEnv);
+
+    logStep("[4/5] Building RSC environment...");
     await builder.build(rscEnv);
 
     // Evacuate RSC output if inside SSR dir
@@ -407,95 +329,8 @@ async function orchestrateBuild(builder: ViteBuilder, manager: RscPluginManager,
       }
     }
 
-    manager.stabilize();
-
-    // Client components are separate client entries so they get chunks for manifest loading.
-    injectClientReferenceEntries(clientEnv, manager, builder.config.root);
-
-    logStep("[4/5] Building client environment...");
-    await builder.build(clientEnv);
-
-    // Generate index.html with RSC config
-    await emitIndexHtml(builder, manager, clientEnv);
-
-    // Add client component modules as additional SSR entries
-    // This ensures client components can be rendered during SSR
-    const clientModules = Object.entries(manager.clientReferenceMetaMap)
-      .filter(([, meta]) => meta.exportNames.length > 0)
-      .map(([moduleId]) => moduleId);
-    if (clientModules.length > 0) {
-      const existingInput = ssrEnv.config.build.rollupOptions?.input;
-      const currentInputs: Record<string, string> = {};
-
-      if (typeof existingInput === "string") {
-        currentInputs["index"] = existingInput;
-      } else if (Array.isArray(existingInput)) {
-        existingInput.forEach((input, i) => {
-          currentInputs[`entry${i}`] = input;
-        });
-      } else if (existingInput && typeof existingInput === "object") {
-        Object.assign(currentInputs, existingInput);
-      }
-
-      // Add each client module as an additional entry
-      clientModules.forEach((moduleId, i) => {
-        const relativePath = moduleId.startsWith("/") ? `.${moduleId}` : moduleId;
-        currentInputs[`__client_ssr_${i}`] = path.resolve(builder.config.root, relativePath);
-      });
-
-      ssrEnv.config.build.rollupOptions = {
-        ...ssrEnv.config.build.rollupOptions,
-        // Each client reference must keep its own exports in its SSR chunk.
-        preserveEntrySignatures: "strict",
-        input: currentInputs,
-      };
-    }
-
     logStep("[5/5] Building SSR environment...");
     await builder.build(ssrEnv);
-
-    // Generate SSR client manifest for runtime module loading
-    if (clientModules.length > 0) {
-      const ssrClientManifest: Record<string, { id: string; name: string; ssrModule: string; chunks?: string[]; sourceId?: string }> = {};
-      const ssrBundle = manager.bundles["ssr"];
-
-      if (ssrBundle) {
-        for (const [_chunkId, output] of Object.entries(ssrBundle)) {
-          if (output.type !== "chunk") continue;
-          const chunk = output as {
-            type: "chunk";
-            fileName: string;
-            modules: Record<string, unknown>;
-            isEntry?: boolean;
-            facadeModuleId?: string | null;
-          };
-          if (!chunk.isEntry || !chunk.facadeModuleId) continue;
-
-          // Map the entry's own module only: shared chunks do not export the reference.
-          const normalizedId = normalizeModuleId(chunk.facadeModuleId, manager.config.root);
-          const meta = manager.clientReferenceMetaMap[normalizedId];
-          if (!meta) continue;
-
-          for (const exportName of meta.exportNames) {
-            const key = `${normalizedId}#${exportName}`;
-            ssrClientManifest[key] = {
-              // Importable SSR chunk (resolved from dist/ssr/index.js)
-              id: `./${chunk.fileName}`,
-              name: exportName,
-              chunks: [],
-              // Kept for debugging / older loaders
-              ssrModule: chunk.fileName,
-              sourceId: normalizedId,
-            };
-          }
-        }
-      }
-
-      // Write SSR client manifest
-      const ssrOutDir = ssrEnv.config.build.outDir;
-      const manifestPath = path.join(ssrOutDir, "ssr-client-manifest.json");
-      fs.writeFileSync(manifestPath, JSON.stringify(ssrClientManifest, null, 2));
-    }
 
     // Restore RSC output
     if (rscInsideSsr && fs.existsSync(tempRscOutDir)) {
@@ -526,19 +361,15 @@ async function orchestrateBuild(builder: ViteBuilder, manager: RscPluginManager,
     // Same as SSR path: ensure "use server" modules are RSC entries so they register at runtime
     injectServerActionEntries(rscEnv, manager, builder.config.root);
 
-    logStep("[3/4] Building RSC environment...");
-    await builder.build(rscEnv);
-
     manager.stabilize();
 
-    // Client components are separate client entries so they get chunks for manifest loading.
-    injectClientReferenceEntries(clientEnv, manager, builder.config.root);
-
-    logStep("[4/4] Building client environment...");
+    // No-SSR: build the client first so the RSC handler can read the app entry
+    // chunk URL / CSS list from `manager.bundles.client` at bundle time.
+    logStep("[3/4] Building client environment...");
     await builder.build(clientEnv);
 
-    // Generate index.html with RSC config
-    await emitIndexHtml(builder, manager, clientEnv);
+    logStep("[4/4] Building RSC environment...");
+    await builder.build(rscEnv);
 
     manager.writeAssetsManifest(["rsc"]);
   }
@@ -575,157 +406,6 @@ function injectServerActionEntries(rscEnv: Environment, manager: RscPluginManage
     ...rscEnv.config.build.rollupOptions,
     input: currentInputs,
   };
-}
-
-/**
- * Add discovered "use client" modules as extra client rollup inputs.
- *
- * The browser loads them through the client manifest. Without dedicated entries,
- * Rollup would tree-shake them out of the client graph: nothing statically imports them.
- */
-function injectClientReferenceEntries(clientEnv: Environment, manager: RscPluginManager, root: string): void {
-  // Only real references (with exports) become chunks. The client entry itself has
-  // `"use client"` but no exports, so it must not be added as a second input.
-  const clientModules = Object.entries(manager.clientReferenceMetaMap)
-    .filter(([, meta]) => meta.exportNames.length > 0)
-    .map(([moduleId]) => moduleId);
-  if (clientModules.length === 0) {
-    return;
-  }
-
-  const existingInput = clientEnv.config.build.rollupOptions?.input;
-  const currentInputs: Record<string, string> = {};
-
-  if (typeof existingInput === "string") {
-    currentInputs["index"] = existingInput;
-  } else if (Array.isArray(existingInput)) {
-    existingInput.forEach((input, i) => {
-      currentInputs[`entry${i}`] = input;
-    });
-  } else if (existingInput && typeof existingInput === "object") {
-    Object.assign(currentInputs, existingInput);
-  }
-
-  clientModules.forEach((moduleId, i) => {
-    const relativePath = moduleId.startsWith("/") ? `.${moduleId}` : moduleId;
-    currentInputs[`__client_ref_${i}`] = path.resolve(root, relativePath);
-  });
-
-  clientEnv.config.build.rollupOptions = {
-    ...clientEnv.config.build.rollupOptions,
-    // Each client reference must keep its own exports in its entry chunk.
-    preserveEntrySignatures: "strict",
-    input: currentInputs,
-  };
-}
-
-/**
- * Pick the app entry (input key `index`) rather than the first entry:
- * client reference entries are also `isEntry`.
- */
-function findClientEntryChunk(bundle: Rollup.OutputBundle): Rollup.OutputChunk | undefined {
-  const entries = Object.values(bundle).filter((output): output is Rollup.OutputChunk => output.type === "chunk" && output.isEntry === true);
-  return entries.find((output) => output.name === "index") ?? entries[0];
-}
-
-/**
- * Emit index.html with RSC config and client entry script
- */
-async function emitIndexHtml(builder: ViteBuilder, manager: RscPluginManager, clientEnv: { config: { build: { outDir: string } } }): Promise<void> {
-  const root = manager.config?.root || builder.config.root;
-  const clientOutDir = clientEnv.config.build.outDir;
-  const base = manager.config?.base ?? builder.config.base ?? "/";
-
-  // Read source index.html
-  const sourceHtmlPath = path.join(root, "index.html");
-  let html = "";
-
-  if (fs.existsSync(sourceHtmlPath)) {
-    html = fs.readFileSync(sourceHtmlPath, "utf-8");
-  } else {
-    // Generate a basic HTML template if none exists
-    html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MyReact RSC</title>
-</head>
-<body>
-  <div id="root"></div>
-</body>
-</html>`;
-  }
-
-  // Find the app entry chunk. Client-reference entries are also `isEntry`,
-  // so pick the one named `index` instead of "first entry".
-  const bundle = manager.bundles["client"];
-  const entryChunk = bundle ? findClientEntryChunk(bundle) : undefined;
-  const entryScript = entryChunk ? `${base}${entryChunk.fileName}` : "";
-  const entryCss = entryChunk
-    ? [...((entryChunk as { viteMetadata?: { importedCss?: Set<string> } }).viteMetadata?.importedCss ?? [])].map((c) => `${base}${c}`)
-    : [];
-
-  const rscEndpoint = manager.rscEndpoint ?? "/__rsc";
-  const actionEndpoint = manager.actionEndpoint ?? "/__rsc_action";
-
-  // Build the client reference manifest from the finished client bundle, then inline it.
-  // The browser loads per-reference chunks; without dedicated client entries Rollup would
-  // tree-shake client components out of the client graph.
-  const clientManifest = manager.generateClientManifest();
-  const missingChunks = Object.entries(clientManifest).filter(([, entry]) => entry.chunks.length === 0);
-  if (missingChunks.length > 0) {
-    const listed = missingChunks
-      .slice(0, 5)
-      .map(([key]) => key)
-      .join(", ");
-    const more = missingChunks.length > 5 ? ` (+${missingChunks.length - 5} more)` : "";
-    throw new Error(`[@my-react/react-vite] client reference has no client chunk: ${listed}${more}`);
-  }
-
-  const bootstrapScript = `<script type="module">${createBootstrapScript({
-    rscEndpoint,
-    actionEndpoint,
-    clientManifest: Object.keys(clientManifest).length > 0 ? clientManifest : undefined,
-  })}</script>`;
-
-  // Inject CSS links
-  const cssLinks = entryCss.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n");
-
-  // Inject entry script
-  const scriptTag = entryScript ? `<script type="module" src="${entryScript}"></script>` : "";
-
-  // Remove source entry script tags (replaced by hashed client build entry)
-  html = html.replace(/<script[^>]*src="[^"]*entry\.(client|browser)[^"]*"[^>]*><\/script>/g, "");
-  html = html.replace(/<script[^>]*src="[^"]*framework\/entry\.browser[^"]*"[^>]*><\/script>/g, "");
-
-  // Inject bootstrap script into head (prepend for early initialization)
-  if (html.includes("<head>")) {
-    html = html.replace("<head>", `<head>\n${bootstrapScript}`);
-  } else if (html.includes("<html>")) {
-    html = html.replace("<html>", `<html>\n<head>${bootstrapScript}</head>`);
-  }
-
-  // Inject CSS links before </head>
-  if (cssLinks && html.includes("</head>")) {
-    html = html.replace("</head>", `${cssLinks}\n</head>`);
-  }
-
-  // Inject script before </body>
-  if (html.includes("</body>")) {
-    html = html.replace("</body>", `${scriptTag}\n</body>`);
-  } else {
-    html += scriptTag;
-  }
-
-  // Write to client output directory
-  const resolvedOutDir = path.isAbsolute(clientOutDir) ? clientOutDir : path.join(root, clientOutDir);
-  fs.mkdirSync(resolvedOutDir, { recursive: true });
-  if (Object.keys(clientManifest).length > 0) {
-    fs.writeFileSync(path.join(resolvedOutDir, "client-manifest.json"), JSON.stringify(clientManifest, null, 2));
-  }
-  const outputHtmlPath = path.join(resolvedOutDir, "index.html");
-  fs.writeFileSync(outputHtmlPath, html);
 }
 
 /**

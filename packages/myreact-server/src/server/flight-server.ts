@@ -23,6 +23,7 @@ export async function createFlightServer(options: FlightServerOptions = {}): Pro
   const { renderToReadableStream } = await import("@my-react/react-dom/server");
 
   const moduleLoader: ModuleLoader = options.moduleLoader || createModuleLoader();
+  const { selectRoot, wrapRoot } = options;
 
   function createFromStreamInternal(stream: ReadableStream<Uint8Array>): Promise<unknown> {
     return decodeFlightStream(stream, moduleLoader);
@@ -42,12 +43,18 @@ export async function createFlightServer(options: FlightServerOptions = {}): Pro
     const payloadPromise = createFromStreamInternal(rscStream);
 
     function SsrRoot() {
-      const ele = use(payloadPromise) as MyReactElement;
+      const payload = use(payloadPromise);
 
-      return ele;
+      return (selectRoot ? selectRoot(payload) : payload) as MyReactElement;
     }
 
-    const shell = createElement(Suspense, { fallback: createElement("div", { className: "loading" }, "Loading...") }, createElement(SsrRoot));
+    // MyReact streams by throwing the payload promise to the nearest Suspense
+    // boundary, registering it on `asyncLoadList`, draining it in `mountAsync`,
+    // and closing the stream only in `onAllReady`. Keep that inner Suspense; the
+    // document wrapper (if any) must sit OUTSIDE it, so `wrapRoot` receives the
+    // Suspense element and can render `<Document><Suspense>...` itself.
+    const inner = createElement(Suspense, { fallback: createElement("div", { className: "loading" }, "Loading...") }, createElement(SsrRoot));
+    const shell = wrapRoot ? wrapRoot(inner) : inner;
 
     return renderToReadableStream(shell as ReactNode);
   }

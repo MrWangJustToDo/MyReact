@@ -24,8 +24,6 @@ export interface ClientReferenceMeta {
   renderedExports: string[];
   /** Which RSC chunk imports this client reference */
   serverChunk?: string;
-  /** Chunk ID for client reference grouping */
-  groupChunkId?: string;
 }
 
 /**
@@ -80,9 +78,6 @@ export class RscPluginManager {
   /** RSC endpoint path */
   rscEndpoint: string = "/__rsc";
 
-  /** Server action endpoint path */
-  actionEndpoint: string = "/__rsc_action";
-
   /** Entry points from rsc({ entries }) — used by cross-env loadModule in DEV */
   entries: {
     rsc?: string;
@@ -101,9 +96,6 @@ export class RscPluginManager {
 
   /** Map of client reference metadata, keyed by module ID */
   clientReferenceMetaMap: Record<string, ClientReferenceMeta> = {};
-
-  /** Client references grouped by chunk for code splitting */
-  clientReferenceGroups: Record<string, ClientReferenceMeta[]> = {};
 
   /** Map of server reference metadata, keyed by module ID */
   serverReferenceMetaMap: Record<string, ServerReferenceMeta> = {};
@@ -186,16 +178,6 @@ export class RscPluginManager {
   }
 
   /**
-   * Set the group chunk ID for a client reference (output chunk in client build)
-   */
-  setGroupChunkId(moduleId: string, chunkId: string): void {
-    const meta = this.clientReferenceMetaMap[moduleId];
-    if (meta) {
-      meta.groupChunkId = chunkId;
-    }
-  }
-
-  /**
    * Find client reference by normalized module path
    */
   findClientReferenceByPath(normalizedPath: string): ClientReferenceMeta | undefined {
@@ -226,39 +208,6 @@ export class RscPluginManager {
   }
 
   /**
-   * Generate client manifest for runtime
-   */
-  generateClientManifest(): Record<string, { id: string; name: string; chunks: string[]; css: string[]; sourceId: string }> {
-    const manifest: Record<string, { id: string; name: string; chunks: string[]; css: string[]; sourceId: string }> = {};
-    const bundle = this.bundles["client"] ?? {};
-    const base = this.config?.base ?? "/";
-
-    for (const [moduleId, meta] of Object.entries(this.clientReferenceMetaMap)) {
-      const exports = meta.renderedExports.length > 0 ? meta.renderedExports : meta.exportNames;
-
-      // `groupChunkId` is filled by the client chunk tracker. `id` must be the chunk
-      // URL (the browser imports it directly); `sourceId` keeps the Flight reference id.
-      const chunk = meta.groupChunkId ? bundle[meta.groupChunkId] : undefined;
-      const chunkMeta = chunk && chunk.type === "chunk" ? (chunk as { viteMetadata?: { importedCss?: Set<string> } }).viteMetadata : undefined;
-      const chunkFile = chunk && chunk.type === "chunk" ? `${base}${chunk.fileName}` : "";
-      const css = chunkMeta ? [...(chunkMeta.importedCss ?? [])].map((c) => `${base}${c}`) : [];
-
-      for (const exportName of exports) {
-        const key = `${moduleId}#${exportName}`;
-        manifest[key] = {
-          id: chunkFile,
-          name: exportName,
-          chunks: chunkFile ? [chunkFile] : [],
-          css,
-          sourceId: moduleId,
-        };
-      }
-    }
-
-    return manifest;
-  }
-
-  /**
    * Generate server action manifest for runtime
    */
   generateServerManifest(): Record<string, { id: string; name: string; moduleId: string }> {
@@ -286,7 +235,6 @@ export class RscPluginManager {
     this.buildAssetsManifest = undefined;
     this.isScanBuild = false;
     this.clientReferenceMetaMap = {};
-    this.clientReferenceGroups = {};
     this.serverReferenceMetaMap = {};
     this.serverResourcesMetaMap = {};
   }

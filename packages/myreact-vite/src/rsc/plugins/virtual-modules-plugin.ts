@@ -3,15 +3,24 @@
  * Provides virtual modules for client references and assets manifest
  */
 
+import fs from "node:fs";
+import path from "node:path";
+
+import { withRscSsrOriginalQuery } from "../utils/rsc-original";
+
 import type { RscPluginManager } from "../manager";
-import type { Plugin } from "vite";
+import type { Plugin, Rollup } from "vite";
 
 /**
  * Virtual module IDs
  */
 export const VIRTUAL_CLIENT_REFERENCES = "virtual:my-react-rsc/client-references";
-export const VIRTUAL_CLIENT_REFERENCES_GROUP = "virtual:my-react-rsc/client-references/group/";
-export const VIRTUAL_CLIENT_REGISTRY = "virtual:my-react-rsc/client-registry";
+export const VIRTUAL_CLIENT_REFERENCES_SSR = "virtual:my-react-rsc/client-references-ssr";
+export const VIRTUAL_CLIENT_RUNTIME = "virtual:my-react-rsc/client";
+export const VIRTUAL_SSR_RUNTIME = "virtual:my-react-rsc/ssr";
+export const VIRTUAL_SERVER_RUNTIME = "virtual:my-react-rsc/server";
+export const VIRTUAL_CLIENT_ENTRY = "virtual:my-react-rsc/client-entry";
+export const VIRTUAL_CSS = "virtual:my-react-rsc/css";
 export const VIRTUAL_SERVER_ACTIONS_INIT = "virtual:my-react-rsc/server-actions-init";
 export const VIRTUAL_ASSETS_MANIFEST = "virtual:my-react-rsc/assets-manifest";
 export const VIRTUAL_SERVER_REFERENCES = "virtual:my-react-rsc/server-references";
@@ -43,14 +52,20 @@ export function createVirtualModulesPlugin(manager: RscPluginManager): Plugin {
         return RESOLVED_PREFIX + VIRTUAL_CLIENT_REFERENCES;
       }
 
-      // Client reference groups
-      if (source.startsWith(VIRTUAL_CLIENT_REFERENCES_GROUP)) {
+      if (source === VIRTUAL_CLIENT_REFERENCES_SSR) {
+        return RESOLVED_PREFIX + VIRTUAL_CLIENT_REFERENCES_SSR;
+      }
+
+      // Runtime adapters: bind the generated client-reference map to the
+      // @my-react/react-server runtime. These are framework-owned modules so the
+      // example never hand-writes module loaders / manifests.
+      if (source === VIRTUAL_CLIENT_RUNTIME || source === VIRTUAL_SSR_RUNTIME || source === VIRTUAL_SERVER_RUNTIME) {
         return RESOLVED_PREFIX + source;
       }
 
-      // Client registry - registers all client components
-      if (source === VIRTUAL_CLIENT_REGISTRY) {
-        return RESOLVED_PREFIX + VIRTUAL_CLIENT_REGISTRY;
+      // Client entry URL / CSS URL list used by the server-side Document.
+      if (source === VIRTUAL_CLIENT_ENTRY || source === VIRTUAL_CSS) {
+        return RESOLVED_PREFIX + source;
       }
 
       // Server actions init - imports all server action modules to register them
@@ -88,18 +103,31 @@ export function createVirtualModulesPlugin(manager: RscPluginManager): Plugin {
     load(id) {
       // Client references - imports all client modules
       if (id === RESOLVED_PREFIX + VIRTUAL_CLIENT_REFERENCES) {
-        return generateClientReferencesModule(manager);
+        return generateClientReferencesModule(manager, false);
       }
 
-      // Client reference group
-      if (id.startsWith(RESOLVED_PREFIX + VIRTUAL_CLIENT_REFERENCES_GROUP)) {
-        const groupName = id.slice((RESOLVED_PREFIX + VIRTUAL_CLIENT_REFERENCES_GROUP).length);
-        return generateClientReferenceGroupModule(manager, groupName);
+      if (id === RESOLVED_PREFIX + VIRTUAL_CLIENT_REFERENCES_SSR) {
+        return generateClientReferencesModule(manager, true);
       }
 
-      // Client registry - imports and registers all client modules
-      if (id === RESOLVED_PREFIX + VIRTUAL_CLIENT_REGISTRY) {
-        return generateClientRegistryModule(manager);
+      if (id === RESOLVED_PREFIX + VIRTUAL_CLIENT_RUNTIME) {
+        return generateClientRuntimeModule();
+      }
+
+      if (id === RESOLVED_PREFIX + VIRTUAL_SSR_RUNTIME) {
+        return generateSsrRuntimeModule();
+      }
+
+      if (id === RESOLVED_PREFIX + VIRTUAL_SERVER_RUNTIME) {
+        return generateServerRuntimeModule();
+      }
+
+      if (id === RESOLVED_PREFIX + VIRTUAL_CLIENT_ENTRY) {
+        return generateClientEntryModule(manager);
+      }
+
+      if (id === RESOLVED_PREFIX + VIRTUAL_CSS) {
+        return generateCssModule(manager);
       }
 
       // Server actions init - imports all server action modules
@@ -130,44 +158,142 @@ export function createVirtualModulesPlugin(manager: RscPluginManager): Plugin {
       return null;
     },
 
-    // During client build, emit the assets manifest
+    // Store every environment bundle. `client-entry` / `css` virtual modules and
+    // the final client build need the client bundle; the RSC build may need the
+    // CSS list of client-reference chunks.
     generateBundle(_, bundle) {
-      if (this.environment?.name !== "client") return;
-
-      // Store bundle for manifest generation
-      manager.bundles[this.environment.name] = bundle;
-
-      // Generate assets manifest
-      manager.buildAssetsManifest = generateBuildAssetsManifest(manager, bundle);
+      const envName = this.environment?.name;
+      if (envName) {
+        manager.bundles[envName] = { ...bundle };
+      }
     },
   };
 }
 
 /**
- * Generate the client references module
- * This imports all discovered client component modules
+ * Generate the dynamic client-reference map.
+ *
+ * The key is the source module id — exactly what Flight puts in the client
+ * reference metadata — and the value is a dynamic import. This replaces the
+ * legacy static `import * as` + manifest/chunk-URL workaround.
+ *
+ * In dev SSR the `use client` transform proxies the module to the RSC graph, so
+ * append the internal original query to load the real client implementation.
  */
-function generateClientReferencesModule(manager: RscPluginManager): string {
-  const imports: string[] = [];
-  const exports: string[] = [];
+function generateClientReferencesModule(manager: RscPluginManager, ssr: boolean): string {
+  // Dev SSR needs the real module implementation; the transform proxies `use client`
+  // modules in the SSR graph unless this internal query is present. Build SSR must
+  // keep the plain specifier so Node can resolve the emitted chunk file.
+  const useOriginalQuery = ssr && manager.config?.command === "serve";
+  const entries = Object.keys(manager.clientReferenceMetaMap)
+    .filter((moduleId) => manager.clientReferenceMetaMap[moduleId].exportNames.length > 0)
+    .sort()
+    .map((moduleId) => {
+      const specifier = useOriginalQuery ? withRscSsrOriginalQuery(moduleId) : moduleId;
+      return `  ${JSON.stringify(moduleId)}: () => import(${JSON.stringify(specifier)}),`;
+    });
 
-  let index = 0;
-  for (const [moduleId, meta] of Object.entries(manager.clientReferenceMetaMap)) {
-    const varName = `_client_${index}`;
-    imports.push(`import * as ${varName} from ${JSON.stringify(moduleId)};`);
-    exports.push(`  ${JSON.stringify(meta.referenceKey)}: ${varName},`);
-    index++;
-  }
-
-  if (imports.length === 0) {
+  if (entries.length === 0) {
     return "export default {};";
   }
 
-  return `${imports.join("\n")}
-
-export default {
-${exports.join("\n")}
+  return `export default {
+${entries.join("\n")}
 };`;
+}
+
+/**
+ * Framework-owned client runtime adapter. The example imports this instead of
+ * hand-writing `createClientReferencesModuleLoader(clientReferences)`.
+ */
+function generateClientRuntimeModule(): string {
+  return `import { createClientReferencesModuleLoader } from "@my-react/react-server/client";
+import clientReferences from "virtual:my-react-rsc/client-references";
+
+export const moduleLoader = createClientReferencesModuleLoader(clientReferences);
+export * from "@my-react/react-server/client";
+`;
+}
+
+/**
+ * SSR runtime adapter: client-reference map loader + server runtime + the
+ * client-entry URL / CSS list used by the server-side Document.
+ */
+function generateSsrRuntimeModule(): string {
+  return `import { createClientReferencesModuleLoader } from "@my-react/react-server/client";
+import clientReferences from "virtual:my-react-rsc/client-references-ssr";
+
+export const moduleLoader = createClientReferencesModuleLoader(clientReferences);
+export * from "@my-react/react-server/server";
+export { getClientEntryUrl } from "virtual:my-react-rsc/client-entry";
+export { getCss } from "virtual:my-react-rsc/css";
+`;
+}
+
+/**
+ * RSC runtime adapter: server runtime + the client-entry URL / CSS list.
+ */
+function generateServerRuntimeModule(): string {
+  return `export * from "@my-react/react-server/server";
+export { getClientEntryUrl } from "virtual:my-react-rsc/client-entry";
+export { getCss } from "virtual:my-react-rsc/css";
+`;
+}
+
+/** Build-time client entry URL (dev: source URL; build: app entry chunk). */
+function generateClientEntryModule(manager: RscPluginManager): string {
+  const base = getBase(manager);
+  let url = "";
+
+  if (manager.config?.command === "serve") {
+    const entry = manager.entries.client;
+    if (entry) {
+      const normalized = entry.replace(/^\.\//, "/").replace(/^(?!\/)/, "/");
+      url = `${base}${normalized}`;
+    }
+  } else {
+    const chunk = findAppEntryChunk(manager.bundles.client ?? {});
+    if (chunk) {
+      url = `${base}/${chunk.fileName}`;
+    }
+  }
+
+  return `export const getClientEntryUrl = () => ${JSON.stringify(url)};\nexport default getClientEntryUrl;\n`;
+}
+
+/** CSS links for the server-side Document. */
+function generateCssModule(manager: RscPluginManager): string {
+  const base = getBase(manager);
+  const css = new Set<string>();
+
+  if (manager.config?.command === "serve") {
+    if (fs.existsSync(path.join(manager.config.root, "src/index.css"))) {
+      css.add(`${base}/src/index.css`);
+    }
+  } else {
+    for (const bundle of Object.values(manager.bundles)) {
+      for (const output of Object.values(bundle)) {
+        if (output.type !== "chunk") continue;
+        const importedCss = (output as { viteMetadata?: { importedCss?: Set<string> } }).viteMetadata?.importedCss;
+        for (const file of importedCss ?? []) {
+          css.add(`${base}/${file}`);
+        }
+      }
+    }
+  }
+
+  const list = [...css].sort();
+  return `export const getCss = () => ${JSON.stringify(list)};\nexport default getCss;\n`;
+}
+
+function getBase(manager: RscPluginManager): string {
+  const base = manager.config?.base ?? "/";
+  return base.endsWith("/") ? base.slice(0, -1) : base;
+}
+
+function findAppEntryChunk(bundle: Rollup.OutputBundle): Rollup.OutputChunk | undefined {
+  const entries = Object.values(bundle).filter((output): output is Rollup.OutputChunk => output.type === "chunk" && output.isEntry === true);
+  return entries.find((output) => output.name === "index") ?? entries[0];
 }
 
 /**
@@ -197,67 +323,6 @@ export {};`;
 ${imports.join("\n")}
 
 export {};`;
-}
-
-/**
- * Generate the client registry module
- * This imports all client components and registers them with their source paths
- * Import this module before hydration to make client components available
- */
-function generateClientRegistryModule(manager: RscPluginManager): string {
-  const imports: string[] = [];
-  const registers: string[] = [];
-
-  // Import registerModule from the client module loader
-  imports.push(`import { registerModule } from "@my-react/react-server/client";`);
-
-  let index = 0;
-  for (const [moduleId] of Object.entries(manager.clientReferenceMetaMap)) {
-    const varName = `_client_${index}`;
-    imports.push(`import * as ${varName} from ${JSON.stringify(moduleId)};`);
-    registers.push(`registerModule(${JSON.stringify(moduleId)}, ${varName});`);
-    index++;
-  }
-
-  if (registers.length === 0) {
-    return `// No client components to register
-export {};`;
-  }
-
-  return `${imports.join("\n")}
-
-// Register all client components with their source paths
-${registers.join("\n")}
-
-export {};`;
-}
-
-/**
- * Generate a client reference group module
- */
-function generateClientReferenceGroupModule(manager: RscPluginManager, groupName: string): string {
-  const group = manager.clientReferenceGroups[groupName];
-
-  if (!group || group.length === 0) {
-    return "export default {};";
-  }
-
-  const imports: string[] = [];
-  const exports: string[] = [];
-
-  let index = 0;
-  for (const meta of group) {
-    const varName = `_client_${index}`;
-    imports.push(`import * as ${varName} from ${JSON.stringify(meta.importId)};`);
-    exports.push(`  ${JSON.stringify(meta.referenceKey)}: ${varName},`);
-    index++;
-  }
-
-  return `${imports.join("\n")}
-
-export default {
-${exports.join("\n")}
-};`;
 }
 
 /**
@@ -312,75 +377,7 @@ export { hydrateRoot } from "@my-react/react-dom/client";
 }
 
 function generateRscConfigModule(manager: RscPluginManager): string {
-  return `export const rscEndpoint = ${JSON.stringify(manager.rscEndpoint)};\nexport const actionEndpoint = ${JSON.stringify(manager.actionEndpoint)};\n`;
-}
-
-/**
- * Generate build assets manifest from bundle
- */
-function generateBuildAssetsManifest(
-  manager: RscPluginManager,
-  bundle: Record<string, { type: string; fileName: string; isEntry?: boolean; name?: string; viteMetadata?: { importedCss?: Set<string> } }>
-): { bootstrapScriptContent: string; clientReferenceDeps: Record<string, { js: string[]; css: string[] }>; cssLinkPrecedence: boolean } {
-  const clientReferenceDeps: Record<string, { js: string[]; css: string[] }> = {};
-  const base = manager.config?.base ?? "/";
-
-  // Client-reference entries are also `isEntry`; pick the app entry named `index`.
-  let mainEntryChunk: string | null = null;
-  for (const [_chunkId, output] of Object.entries(bundle)) {
-    if (output.type === "chunk" && (output as { isEntry?: boolean }).isEntry && (output as { name?: string }).name === "index") {
-      mainEntryChunk = output.fileName;
-      break;
-    }
-  }
-
-  if (!mainEntryChunk) {
-    for (const [_chunkId, output] of Object.entries(bundle)) {
-      if (output.type === "chunk" && (output as { isEntry?: boolean }).isEntry) {
-        mainEntryChunk = output.fileName;
-        break;
-      }
-    }
-  }
-
-  // Fallback: look for index chunk
-  if (!mainEntryChunk) {
-    for (const output of Object.values(bundle)) {
-      if (output.type === "chunk" && output.fileName.includes("index") && !output.fileName.includes("chunk")) {
-        mainEntryChunk = output.fileName;
-        break;
-      }
-    }
-  }
-
-  // Collect deps for each client reference
-  for (const [_moduleId, meta] of Object.entries(manager.clientReferenceMetaMap)) {
-    const chunkId = meta.groupChunkId;
-
-    if (chunkId && bundle[chunkId]) {
-      const chunk = bundle[chunkId];
-      if (chunk.type === "chunk") {
-        const css = [...(chunk.viteMetadata?.importedCss ?? [])].map((c) => `${base}${c}`);
-        clientReferenceDeps[meta.referenceKey] = {
-          js: [`${base}${chunk.fileName}`],
-          css,
-        };
-      }
-    } else {
-      // No dedicated chunk (chunk tracking has not run yet in this hook). Do not
-      // claim the app entry contains the reference — the client manifest generated
-      // after the build is authoritative.
-      clientReferenceDeps[meta.referenceKey] = { js: [], css: [] };
-    }
-  }
-
-  const bootstrapScriptContent = mainEntryChunk ? `import("${base}${mainEntryChunk}")` : "";
-
-  return {
-    bootstrapScriptContent,
-    clientReferenceDeps,
-    cssLinkPrecedence: true,
-  };
+  return `export const rscEndpoint = ${JSON.stringify(manager.rscEndpoint)};\n`;
 }
 
 /**

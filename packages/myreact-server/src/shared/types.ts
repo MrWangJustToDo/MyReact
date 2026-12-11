@@ -153,6 +153,28 @@ export interface RenderToFlightStreamOptions {
 
 /**
  * @public
+ * Result of a server action. Kept in the Flight payload so failures survive a
+ * non-2xx response without a second round trip.
+ */
+export interface RscActionReturnValue {
+  ok: boolean;
+  data?: unknown;
+  digest?: string;
+  message?: string;
+}
+
+/**
+ * @public
+ * Single-endpoint RSC payload. Action requests return `{ root, returnValue }`;
+ * page requests currently return only the root element.
+ */
+export interface RscPayload {
+  root: unknown;
+  returnValue?: RscActionReturnValue;
+}
+
+/**
+ * @public
  * Options for createFlightClient
  */
 export interface FlightClientOptions {
@@ -162,8 +184,11 @@ export interface FlightClientOptions {
   /** Optional client manifest for module resolution */
   clientManifest?: ClientManifest;
 
-  /** Server action endpoint URL */
-  actionEndpoint?: string;
+  /** RSC endpoint used for both page navigation and server actions */
+  rscEndpoint?: string;
+
+  /** Observe the payload returned by an action (used to update the tree) */
+  onServerAction?: (payload: RscPayload) => void;
 
   /** Custom fetch implementation */
   fetch?: typeof globalThis.fetch;
@@ -176,6 +201,10 @@ export interface FlightClientOptions {
 export interface FlightServerOptions {
   /** Module loader for resolving client references on the server */
   moduleLoader?: ModuleLoader;
+  /** Select the root element from a decoded payload (`payload.root` for actions) */
+  selectRoot?: (payload: unknown) => unknown;
+  /** Wrap the Suspense root (e.g. a server-side `<Document>`) */
+  wrapRoot?: (root: unknown) => unknown;
 }
 
 /**

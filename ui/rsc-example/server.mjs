@@ -74,12 +74,6 @@ async function tryServeStatic(req, res, pathname) {
     return false;
   }
 
-  // HTML documents must go through the RSC handler so the Flight payload is injected.
-  // Serving dist/client/index.html directly yields an empty stream (blank page).
-  if (pathname.endsWith(".html")) {
-    return false;
-  }
-
   if (!isSafeClientPath(pathname)) {
     res.statusCode = 403;
     res.end("Forbidden");
@@ -191,11 +185,6 @@ async function start() {
     console.error("dist/rsc/index.js must default-export handler(Request) or { fetch }");
     process.exit(1);
   }
-
-  // Prod HTML shell: built index.html (bootstrap + hashed client entry already injected)
-  globalThis.__MY_REACT_RSC_GET_HTML_TEMPLATE__ = async () => {
-    return fs.readFileSync(path.join(CLIENT_DIR, "index.html"), "utf-8");
-  };
 
   const server = http.createServer(async (req, res) => {
     try {

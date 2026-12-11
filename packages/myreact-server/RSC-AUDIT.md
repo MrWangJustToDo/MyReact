@@ -4,6 +4,8 @@
 > **对照**：能力差距见 [`RSC.md`](./RSC.md)；本文只记「已实现代码里的问题」  
 > **日期**：2026-07-31  
 > **方法**：源码审查（非渗透测试）；未跑 Playwright 回归
+>
+> **2026-12 重构后记**：action 已合并到单 `/__rsc`（`React-Server-Action` + `RscPayload { root, returnValue }`），失败返回 `500 + text/x-component + returnValue.ok=false`；`/__rsc_action` 与 `X-My-React-RSC-Error-*` header 已删除。client references 改为 `virtual:my-react-rsc/client-references` 动态 map，`client-manifest.json`/`ssr-client-manifest.json` 不再生成。SSR 迁到 server-side `Document` + `rsc-html-stream`，`index.html`/`html-shell.ts`/自写 `html-stream.ts`/bootstrap 注入已删除。下文 A16/A17/A19/A20 等历史条目中提到的 `/__rsc_action`、manifest 与 bootstrap 仅作审计记录，当前实现以本段为准。
 
 图例：
 

@@ -57,6 +57,8 @@ export type {
   ClientManifestEntry,
   ServerActionManifest,
   ServerActionManifestEntry,
+  RscPayload,
+  RscActionReturnValue,
 } from "../shared/types";
 
 export { CLIENT_REFERENCE_SYMBOL, SERVER_REFERENCE_SYMBOL } from "../shared/types";

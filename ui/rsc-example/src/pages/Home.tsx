@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 
 import Guestbook from "../components/client/Guestbook";
+import SuspendProbe from "../components/client/SuspendProbe";
 import ThemeToggle from "../components/client/ThemeToggle";
 import Counter from "../components/Counter";
 import ServerStats from "../components/server/ServerStats";
@@ -59,13 +60,25 @@ export default function HomePage() {
         <div className="feature-copy">
           <h2 id="sa-heading">Server Actions</h2>
           <p>
-            Mutations via <code>&quot;use server&quot;</code> — form POST and client <code>callServer</code> both hit <code>/__rsc_action</code>.
+            Mutations via <code>&quot;use server&quot;</code> — form POST and client <code>callServer</code> both hit <code>/__rsc</code>.
           </p>
         </div>
         <div className="feature-demo feature-demo-stack">
           <Guestbook />
           <TodoList />
         </div>
+      </section>
+
+      {/* TEMP keep-visible verification: plain setState must fallback, startTransition must not. */}
+      <section className="feature feature-alt" aria-labelledby="kv-heading">
+        <div className="feature-copy">
+          <h2 id="kv-heading">Keep visible on suspend</h2>
+          <p>
+            Same suspending update, two schedulers: a plain <code>setState</code> shows the fallback, <code>startTransition</code> keeps the committed content
+            on screen.
+          </p>
+        </div>
+        <SuspendProbe />
       </section>
     </>
   );

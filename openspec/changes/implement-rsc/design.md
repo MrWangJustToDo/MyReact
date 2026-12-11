@@ -243,3 +243,10 @@ export const NODE_TYPE = {
 | `myreact`              | `src/hook.ts`              | Add `use()` hook          |
 | `myreact-vite`         | `src/rsc.ts`               | RSC transforms            |
 | Root                   | `pnpm-workspace.yaml`      | Add new package           |
+
+## 2026-12 Refactor Notes
+
+- Client references are resolved by `virtual:my-react-rsc/client-references` (`moduleId -> () => import(moduleId)`), not a build-time client manifest. Dev SSR appends `?__my_react_rsc_ssr_original` to avoid loading the `"use client"` proxy.
+- Actions share the single `/__rsc` endpoint and return `RscPayload { root, returnValue }`; SSR HTML is a complete document rendered by a server-side `Document` component, with the client entry script and `__NO_HYDRATE` inside `</body>` (MyReact appends bootstrap scripts after `mountLoop`, so `bootstrapScriptContent` would land after `</html>`).
+- The client always mounts to `#root` because MyReact's `RenderContainer` is an `Element`. No-SSR uses `createRoot(#root)`; SSR uses `hydrateRoot(#root)`.
+- `@lazarv/rsc` remains the Flight implementation; `formState`/`useActionState` are not part of this refactor.

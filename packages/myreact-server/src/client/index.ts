@@ -1,6 +1,9 @@
 // Client-side RSC exports
-export { createFlightClient, createServerActionReference, encodeReply } from "./flight-client";
+export { createFlightClient, createServerActionReference, encodeReply, setServerCallback } from "./flight-client";
 export type { FlightClient } from "./flight-client";
+
+export { createClientReferencesModuleLoader } from "./client-references";
+export type { ClientReferencesMap } from "./client-references";
 
 export {
   createModuleLoader,
@@ -22,4 +25,6 @@ export type {
   ClientManifestEntry,
   ServerActionManifest,
   ServerActionManifestEntry,
+  RscPayload,
+  RscActionReturnValue,
 } from "../shared/types";

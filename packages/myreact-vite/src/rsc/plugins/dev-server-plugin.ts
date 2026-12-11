@@ -15,7 +15,6 @@ const MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
 
 export interface DevServerPluginOptions {
   rscEndpoint: string;
-  actionEndpoint: string;
   /**
    * When false, skip installing the default Connect middleware (e.g. Cloudflare).
    * @default true
@@ -24,7 +23,6 @@ export interface DevServerPluginOptions {
   ssr?: {
     entryRsc: string;
     entrySsr?: string;
-    indexHtmlPath?: string;
   };
 }
 
@@ -71,7 +69,7 @@ function resolveHandler(mod: Record<string, unknown>): RscHandler | null {
  * Create the RSC dev server plugin
  */
 export function createDevServerPlugin(options: DevServerPluginOptions): Plugin {
-  const { rscEndpoint, actionEndpoint, ssr, serverHandler = true } = options;
+  const { rscEndpoint, ssr, serverHandler = true } = options;
 
   return {
     name: "vite:my-react-rsc-dev-server",
@@ -82,8 +80,6 @@ export function createDevServerPlugin(options: DevServerPluginOptions): Plugin {
         return;
       }
 
-      const templatePath = ssr.indexHtmlPath ?? "index.html";
-
       server.middlewares.use(async (req, res, next) => {
         if (!req.url) {
           return next();
@@ -92,24 +88,17 @@ export function createDevServerPlugin(options: DevServerPluginOptions): Plugin {
         const host = req.headers.host || "localhost";
         const url = new URL(req.url, `http://${host}`);
         const isRsc = url.pathname === rscEndpoint;
-        const isAction = url.pathname === actionEndpoint;
         const accept = req.headers.accept || "";
         const wantsHtml = req.method === "GET" && typeof accept === "string" && accept.includes("text/html");
 
         // Vite internals and inspection UIs also request HTML; let Vite handle them.
-        const isViteInternal =
-          url.pathname.startsWith("/@") || url.pathname.startsWith("/node_modules/") || (url.pathname.startsWith("/__") && !isRsc && !isAction);
+        const isViteInternal = url.pathname.startsWith("/@") || url.pathname.startsWith("/node_modules/") || (url.pathname.startsWith("/__") && !isRsc);
 
-        if (isViteInternal || (!isRsc && !isAction && !wantsHtml)) {
+        if (isViteInternal || (!isRsc && !wantsHtml)) {
           return next();
         }
 
         try {
-          globalThis.__MY_REACT_RSC_GET_HTML_TEMPLATE__ = async (requestUrl: string) => {
-            const html = await readFileText(server, templatePath);
-            return server.transformIndexHtml(requestUrl, html);
-          };
-
           // Client-module originals for SSR Flight decode — must use the `ssr` graph
           // (with internal original query), not the `rsc` proxy transform.
           globalThis.__MY_REACT_RSC_SSR_LOAD_MODULE__ = (id: string) => importFromEnvironment(server, "ssr", withRscSsrOriginalQuery(id));
@@ -131,6 +120,21 @@ export function createDevServerPlugin(options: DevServerPluginOptions): Plugin {
           response.headers.forEach((value, key) => {
             res.setHeader(key, value);
           });
+
+          const contentType = response.headers.get("content-type") || "";
+
+          // The full document is rendered by the RSC handler, so Vite's HTML
+          // transform never runs on it automatically. Run it here in dev:
+          // `@vitejs/plugin-react` injects the Fast Refresh preamble and Vite
+          // injects `/@vite/client` through `transformIndexHtml`.
+          if (response.body && contentType.includes("text/html")) {
+            const html = await response.text();
+            const transformed = await server.transformIndexHtml(url.pathname + url.search, html, req.url);
+            res.setHeader("content-type", "text/html; charset=utf-8");
+            res.setHeader("content-length", String(Buffer.byteLength(transformed)));
+            res.end(transformed);
+            return;
+          }
 
           if (response.body) {
             await pipeStream(response.body, res);
@@ -294,11 +298,4 @@ export async function injectRSCPayloadIntoHTML(
 ): Promise<ReadableStream<Uint8Array>> {
   const { injectRSCPayload } = await import("rsc-html-stream/server");
   return htmlStream.pipeThrough(injectRSCPayload(rscStream, options));
-}
-
-async function readFileText(server: ViteDevServer, filePath: string): Promise<string> {
-  const { readFile } = await import("node:fs/promises");
-  const { resolve } = await import("node:path");
-  const absPath = resolve(server.config.root, filePath);
-  return readFile(absPath, "utf-8");
 }

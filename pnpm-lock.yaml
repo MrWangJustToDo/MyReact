@@ -1455,6 +1455,9 @@ importers:
       react-dom:
         specifier: npm:@my-react/react-dom@*
         version: link:../../packages/myreact-dom
+      rsc-html-stream:
+        specifier: ^0.0.8
+        version: 0.0.8
     devDependencies:
       '@lazarv/rsc':
         specifier: 0.0.0-experimental-ea77130-20260606-da63a699
@@ -1471,9 +1474,6 @@ importers:
       react-compiler-runtime:
         specifier: 'catalog:'
         version: 1.0.0(react@packages+myreact)
-      rsc-html-stream:
-        specifier: ^0.0.8
-        version: 0.0.8
       typescript:
         specifier: 'catalog:'
         version: 5.9.3

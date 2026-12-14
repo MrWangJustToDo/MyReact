@@ -1,18 +1,18 @@
 {
   "name": "client",
-  "hash": "30cc23eb5d44c2b16286",
+  "hash": "676dd110b4a577d6630b",
   "publicPath": "/MyReact/client/",
   "outputPath": "/home/runner/work/MyReact/MyReact/ui/ssr-example/dist/client",
   "assetsByChunkName": {
     "main": [
       "main-5aa2e3b272be33de521e.css",
-      "main-4754b00f69e77998c21d.js",
+      "main-bab2e275064192e5168b.js",
       "main-5aa2e3b272be33de521e.css.map",
-      "main-4754b00f69e77998c21d.js.map"
+      "main-bab2e275064192e5168b.js.map"
     ],
     "runtime": [
-      "runtime-4e559cffb72869424993.js",
-      "runtime-4e559cffb72869424993.js.map"
+      "runtime-db107cb8a11a3ec4fdc1.js",
+      "runtime-db107cb8a11a3ec4fdc1.js.map"
     ],
     "common-Layout": [
       "common-Layout-05c727eff0528335572e.js",
@@ -103,19 +103,19 @@
     },
     {
       "type": "asset",
-      "name": "484-c64a66015560e96fddac.js",
-      "size": 331446,
+      "name": "484-1e1dc583ad4e5466f6a6.js",
+      "size": 332788,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "c64a66015560e96fddac",
+        "contenthash": "1e1dc583ad4e5466f6a6",
         "javascriptModule": false,
         "minimized": true,
         "related": {
-          "license": "484-c64a66015560e96fddac.js.LICENSE.txt",
-          "sourceMap": "484-c64a66015560e96fddac.js.map"
+          "license": "484-1e1dc583ad4e5466f6a6.js.LICENSE.txt",
+          "sourceMap": "484-1e1dc583ad4e5466f6a6.js.map"
         }
       },
       "chunkNames": [],
@@ -130,18 +130,18 @@
     },
     {
       "type": "asset",
-      "name": "main-4754b00f69e77998c21d.js",
-      "size": 299578,
+      "name": "main-bab2e275064192e5168b.js",
+      "size": 300959,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "4754b00f69e77998c21d",
+        "contenthash": "bab2e275064192e5168b",
         "javascriptModule": false,
         "minimized": true,
         "related": {
-          "sourceMap": "main-4754b00f69e77998c21d.js.map"
+          "sourceMap": "main-bab2e275064192e5168b.js.map"
         }
       },
       "chunkNames": [
@@ -189,18 +189,18 @@
     },
     {
       "type": "asset",
-      "name": "933-1b420f433b1da0d5cfd6.js",
-      "size": 191906,
+      "name": "933-cf2b2e5eb477568c0c64.js",
+      "size": 193248,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "1b420f433b1da0d5cfd6",
+        "contenthash": "cf2b2e5eb477568c0c64",
         "javascriptModule": false,
         "minimized": true,
         "related": {
-          "sourceMap": "933-1b420f433b1da0d5cfd6.js.map"
+          "sourceMap": "933-cf2b2e5eb477568c0c64.js.map"
         }
       },
       "chunkNames": [],
@@ -245,18 +245,18 @@
     },
     {
       "type": "asset",
-      "name": "703-3c65e56693b2a0a72b1d.js",
-      "size": 151464,
+      "name": "703-b29ee109f33e2e2cf207.js",
+      "size": 152806,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "3c65e56693b2a0a72b1d",
+        "contenthash": "b29ee109f33e2e2cf207",
         "javascriptModule": false,
         "minimized": true,
         "related": {
-          "sourceMap": "703-3c65e56693b2a0a72b1d.js.map"
+          "sourceMap": "703-b29ee109f33e2e2cf207.js.map"
         }
       },
       "chunkNames": [],
@@ -637,18 +637,18 @@
     },
     {
       "type": "asset",
-      "name": "runtime-4e559cffb72869424993.js",
+      "name": "runtime-db107cb8a11a3ec4fdc1.js",
       "size": 4953,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "4e559cffb72869424993",
+        "contenthash": "db107cb8a11a3ec4fdc1",
         "javascriptModule": false,
         "minimized": true,
         "related": {
-          "sourceMap": "runtime-4e559cffb72869424993.js.map"
+          "sourceMap": "runtime-db107cb8a11a3ec4fdc1.js.map"
         }
       },
       "chunkNames": [
@@ -986,7 +986,7 @@
       ],
       "assets": [
         {
-          "name": "runtime-4e559cffb72869424993.js"
+          "name": "runtime-db107cb8a11a3ec4fdc1.js"
         },
         {
           "name": "vendor-efe928ce816e1058cf97.css"
@@ -1013,7 +1013,7 @@
           "name": "main-5aa2e3b272be33de521e.css"
         },
         {
-          "name": "main-4754b00f69e77998c21d.js"
+          "name": "main-bab2e275064192e5168b.js"
         }
       ],
       "filteredAssets": 0,
@@ -1440,13 +1440,13 @@
       "id": 792,
       "files": [
         "main-5aa2e3b272be33de521e.css",
-        "main-4754b00f69e77998c21d.js"
+        "main-bab2e275064192e5168b.js"
       ]
     },
     {
       "id": 121,
       "files": [
-        "runtime-4e559cffb72869424993.js"
+        "runtime-db107cb8a11a3ec4fdc1.js"
       ]
     },
     {
@@ -1488,13 +1488,13 @@
     {
       "id": 703,
       "files": [
-        "703-3c65e56693b2a0a72b1d.js"
+        "703-b29ee109f33e2e2cf207.js"
       ]
     },
     {
       "id": 484,
       "files": [
-        "484-c64a66015560e96fddac.js"
+        "484-1e1dc583ad4e5466f6a6.js"
       ]
     },
     {
@@ -1597,7 +1597,7 @@
     {
       "id": 933,
       "files": [
-        "933-1b420f433b1da0d5cfd6.js"
+        "933-cf2b2e5eb477568c0c64.js"
       ]
     },
     {

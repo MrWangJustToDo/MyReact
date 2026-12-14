@@ -1,6 +1,6 @@
 {
   "name": "server",
-  "hash": "42cd017b0193550bc678",
+  "hash": "d7522d8995f0a181a841",
   "publicPath": "/MyReact/client/",
   "outputPath": "/home/runner/work/MyReact/MyReact/ui/ssr-example/dist/server",
   "assetsByChunkName": {
@@ -57,18 +57,18 @@
     },
     {
       "type": "asset",
-      "name": "484-09aa54a27a8d7f7b1eda.js",
-      "size": 329599,
+      "name": "484-e49b8dd5717076a0e4eb.js",
+      "size": 330941,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
       "info": {
         "immutable": true,
-        "contenthash": "09aa54a27a8d7f7b1eda",
+        "contenthash": "e49b8dd5717076a0e4eb",
         "javascriptModule": false,
         "minimized": true,
         "related": {
-          "license": "484-09aa54a27a8d7f7b1eda.js.LICENSE.txt"
+          "license": "484-e49b8dd5717076a0e4eb.js.LICENSE.txt"
         }
       },
       "chunkNames": [],
@@ -84,7 +84,7 @@
     {
       "type": "asset",
       "name": "app.js",
-      "size": 289944,
+      "size": 289970,
       "emitted": false,
       "comparedForEmit": false,
       "cached": true,
@@ -948,7 +948,7 @@
     {
       "id": 484,
       "files": [
-        "484-09aa54a27a8d7f7b1eda.js"
+        "484-e49b8dd5717076a0e4eb.js"
       ]
     },
     {

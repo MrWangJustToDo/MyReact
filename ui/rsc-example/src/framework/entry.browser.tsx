@@ -29,6 +29,10 @@ const root = rootElement;
 // reconciler behaviour is decided.
 __my_react_shared__.enableKeepVisibleOnSuspend.current = true;
 
+// The rollback integrity assertion is off by default because it costs a full-tree pass per
+// tracked update; turn it on only while iterating on the keep-visible code paths.
+if (import.meta.env.DEV) __my_react_shared__.enableKeepVisibleAssertion.current = true;
+
 // `rsc-html-stream/client` drains the inline Flight scripts injected before
 // `</body>`. The stream can only be consumed once; retries always refetch.
 const stream = rscStream;

@@ -5,6 +5,26 @@ import type { MyReactFiberNode } from "../runtimeFiber";
 
 type LinkKind = "child" | "sibling";
 
+/**
+ * The committed fields the rollback restores. The assertion compares exactly these, so a
+ * field that a mutation site changes without a recorder call shows up as a difference.
+ *
+ * `patch` is deliberately excluded from the comparison: the discard path legitimately clears
+ * bits on it (`cancelPendingUnmount`, `dropPendingWork`), so it can never round-trip exactly
+ * and comparing it would only produce false positives.
+ */
+type FiberAssertState = {
+  child: MyReactFiberNode | null;
+  sibling: MyReactFiberNode | null;
+  parent: MyReactFiberNode | null;
+  pendingProps: MyReactFiberNode["pendingProps"];
+  memoizedProps: MyReactFiberNode["memoizedProps"];
+  elementType: MyReactFiberNode["elementType"];
+  type: MyReactFiberNode["type"];
+  pendingText: MyReactFiberNode["pendingText"];
+  ref: MyReactFiberNode["ref"];
+};
+
 type FiberLink = {
   fiber: MyReactFiberNode;
   kind: LinkKind;
@@ -59,8 +79,102 @@ export class FiberTreeRecorder {
 
   private recordedChild = new Set<MyReactFiberNode>();
 
+  /**
+   * Dev-only snapshot of the committed tree, taken before the walk so the rollback can be
+   * checked against it. `null` when the assertion is off, which is the prod path.
+   */
+  private assertionSnapshot: Map<MyReactFiberNode, FiberAssertState> | null = null;
+
   /** Fibers created during this round; they never reached the DOM. */
   private created = new Set<MyReactFiberNode>();
+
+  /**
+   * Dev-only: walk the committed tree and remember every field the rollback must restore.
+   *
+   * Newly created fibers are skipped: they never reached the DOM, so they are torn down
+   * rather than restored.
+   */
+  beginAssertion(root: MyReactFiberNode | undefined) {
+    if (!root) return;
+
+    const snapshot = new Map<MyReactFiberNode, FiberAssertState>();
+
+    const walk = (fiber: MyReactFiberNode | null) => {
+      while (fiber) {
+        snapshot.set(fiber, {
+          child: fiber.child,
+          sibling: fiber.sibling,
+          parent: fiber.parent,
+          pendingProps: fiber.pendingProps,
+          memoizedProps: fiber.memoizedProps,
+          elementType: fiber.elementType,
+          type: fiber.type,
+          pendingText: fiber.pendingText,
+          ref: fiber.ref,
+        });
+
+        walk(fiber.child);
+
+        fiber = fiber.sibling;
+      }
+    };
+
+    walk(root);
+
+    this.assertionSnapshot = snapshot;
+  }
+
+  /**
+   * Dev-only: compare the tree against the pre-walk snapshot and report every field the
+   * rollback failed to restore.
+   *
+   * A miss here means some mutation site does not record what it overwrites. The tree is
+   * already inconsistent at this point, so this cannot repair anything — its only job is to
+   * name the fiber and the field instead of letting the next update fail mysteriously.
+   */
+  private verifyAssertion() {
+    const snapshot = this.assertionSnapshot;
+
+    if (!snapshot) return;
+
+    this.assertionSnapshot = null;
+
+    const misses: string[] = [];
+
+    snapshot.forEach((expected, fiber) => {
+      // Fibers created by the discarded round are torn down, not restored.
+      if (this.created.has(fiber)) return;
+
+      const diffs: string[] = [];
+
+      if (fiber.child !== expected.child) diffs.push("child");
+
+      if (fiber.sibling !== expected.sibling) diffs.push("sibling");
+
+      if (fiber.parent !== expected.parent) diffs.push("parent");
+
+      if (fiber.pendingProps !== expected.pendingProps) diffs.push("pendingProps");
+
+      if (fiber.memoizedProps !== expected.memoizedProps) diffs.push("memoizedProps");
+
+      if (fiber.elementType !== expected.elementType) diffs.push("elementType");
+
+      if (fiber.type !== expected.type) diffs.push("type");
+
+      if (fiber.pendingText !== expected.pendingText) diffs.push("pendingText");
+
+      if (fiber.ref !== expected.ref) diffs.push("ref");
+
+      if (diffs.length) misses.push(`${String(fiber.elementType)}: ${diffs.join(", ")}`);
+    });
+
+    if (misses.length) {
+      console.error(
+        `[@my-react/react] keep-visible rollback left ${misses.length} fiber(s) half-restored, so a discarded round is still visible to the next update. ` +
+          `A mutation site is missing its recorder call.\n${misses.slice(0, 20).join("\n")}`
+      );
+    }
+  }
 
   /**
    * The fibers that triggered this round.
@@ -230,6 +344,15 @@ export class FiberTreeRecorder {
       }
     });
 
+    // Committing nothing keeps the previous DOM untouched.
+    renderDispatch.pendingCommitFiberList = null;
+
+    renderDispatch.pendingCommitFiberPatch = PATCH_TYPE.__initial__;
+
+    // Must run while `created` is still populated: fibers born in this round are torn down
+    // rather than restored, so the check has to skip them.
+    this.verifyAssertion();
+
     this.links = [];
 
     this.elements = [];
@@ -242,11 +365,6 @@ export class FiberTreeRecorder {
 
     // `triggers` is intentionally kept: the resume path reads it after the restore to
     // re-dispatch the update that this round dropped.
-
-    // Committing nothing keeps the previous DOM untouched.
-    renderDispatch.pendingCommitFiberList = null;
-
-    renderDispatch.pendingCommitFiberPatch = PATCH_TYPE.__initial__;
   }
 }
 

@@ -15,7 +15,7 @@ import { FiberTreeRecorder } from "./keepVisible";
 import type { SuspenseInstanceField } from "../processSuspense";
 import type { MyReactFiberNode } from "../runtimeFiber";
 
-const { enableSuspenseRoot, enableKeepVisibleOnSuspend, currentTransitionDepth } = __my_react_shared__;
+const { enableSuspenseRoot, enableKeepVisibleOnSuspend, enableKeepVisibleAssertion, currentTransitionDepth } = __my_react_shared__;
 const { currentScheduler } = __my_react_internal__;
 
 /**
@@ -48,6 +48,11 @@ export function beginKeepVisibleSnapshot(renderDispatch: CustomRenderDispatch, u
   updatingFibers?.forEach((fiber) => (fiber.updateInTransition = false));
 
   const recorder = new FiberTreeRecorder();
+
+  // Dev-only safety net for the whitelist-style rollback: snapshot the committed tree so a
+  // missed mutation site is reported instead of silently corrupting the next update. Gated to
+  // development builds, so a production bundle can never enable it by flipping the switch.
+  if (__DEV__ && enableKeepVisibleAssertion.current) recorder.beginAssertion(renderDispatch.rootFiber);
 
   // Remember who asked for this round: if it gets discarded, the resume has to re-run these
   // fibers, because the Suspense boundary below them only re-renders its own subtree.

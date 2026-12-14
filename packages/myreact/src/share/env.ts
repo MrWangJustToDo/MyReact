@@ -160,6 +160,23 @@ export const enableKeepVisibleOnSuspend = createRef(false);
 /**
  * @internal
  *
+ * Dev-only completeness assertion for the keep-visible rollback.
+ *
+ * The rollback is a whitelist: every mutation site has to remember to record the value it
+ * is about to overwrite. A missed site leaves the committed tree half-rewritten, and the
+ * next update then works on discarded data — silently, and usually surfacing much later as
+ * "navigation did nothing".
+ *
+ * When this is on, a suspended transition update snapshots the tree before the walk and
+ * compares it after the rollback, reporting every field that did not come back. It costs
+ * one full-tree pass per tracked update, so it stays off unless a caller asks for it, and it
+ * is only honoured in development builds.
+ */
+export const enableKeepVisibleAssertion = createRef(false);
+
+/**
+ * @internal
+ *
  * Nesting depth of `startTransition` callbacks that are currently executing.
  *
  * React only suppresses the Suspense fallback for updates scheduled inside a transition;
